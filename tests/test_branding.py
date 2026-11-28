@@ -29,8 +29,6 @@ OLD_BYTES = re.compile("|".join(OLD).encode(), re.I)
 # sha256 of LICENSE, byte-identical to `git show 34be114:LICENSE` (verified with sha256sum before G3-7).
 LICENSE_SHA256 = "625e098ae2bae7440e4747dddea0216ef57c827be5ed926d91349f340f56397e"
 
-ATTRIBUTION_PREFIX = "auto trade is derived from " + OLD[0] + "-harness"
-
 SKIP_DIRS = {".git", ".venv-test", ".venv", ".claude", "node_modules", "__pycache__", ".next", "out", "dist",
              "backend-dist", ".pytest_cache"}
 LOCK_NAMES = {"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "Pipfile.lock",
@@ -67,36 +65,82 @@ def repo_files() -> list[str]:
 
 
 def _allowed(rel: str) -> bool:
+    """Whole files that may name the old brand: LICENSE, this test, lockfiles, generated web-next/public/coin-* icons."""
     name = rel.rsplit("/", 1)[-1]
-    return (rel == "LICENSE" or rel == THIS or rel.startswith("docs/auto-trade/") or rel.startswith("web-next/public/")
-            or name in LOCK_NAMES or name.endswith("-lock.json"))
+    return (rel == "LICENSE" or rel == THIS or name in LOCK_NAMES or name.endswith("-lock.json")
+            or (rel.startswith("web-next/public/") and name.startswith("coin-")))
 
 
 # ================================================================= (1) no old brand outside the allowed places
+# The owner removed the original author details everywhere except LICENSE (589a812). What remains after that scrub
+# (checked with `git grep -il`) is two historical lines in docs/auto-trade/TESTRUN.md: the local checkout path, whose
+# directory still carries the old name, and an old G3-7 note. Each pattern may match at most one line in its file, and
+# only in docs/auto-trade/; README, site, desktop, ctb, web-next, .github and .env.example must be fully clean.
+ALLOWED_LINES = [
+    ("docs/auto-trade/TESTRUN.md", re.compile(r"cd /\S+/" + OLD[0] + r"-harness")),
+    ("docs/auto-trade/TESTRUN.md", re.compile(re.escape(
+        "itself, and exactly one README line starting `auto trade is derived from " + OLD[0]
+        + "-harness` and containing `MIT`."))),
+]
+MUST_BE_CLEAN = ("README.md", "site/", "desktop/", "ctb/", "web-next/", ".github/", ".env.example")
+
+
+def _old_brand_hits(rel: str, data: bytes) -> list[str]:
+    """Old-brand matches in one file that no file or line exemption covers."""
+    if _allowed(rel) or not OLD_BYTES.search(data):
+        return []
+    pats = [pat for r, pat in ALLOWED_LINES if r == rel and rel.startswith("docs/auto-trade/")]
+    used: set[int] = set()
+    hits, exempt = [], 0
+    for i, line in enumerate(data.decode("utf-8", "replace").splitlines(), 1):
+        if not OLD_RE.search(line):
+            continue
+        k = next((j for j, pat in enumerate(pats) if j not in used and pat.fullmatch(line.strip())), None)
+        if k is not None:
+            used.add(k)
+            exempt += 1
+            continue
+        hits.append(f"{rel}:{i}: {line.strip()[:120]}")
+    if not hits and not exempt:
+        hits.append(f"{rel}: (binary match)")
+    return hits
+
+
 def test_no_old_brand_outside_allowed_places(repo_files):
     hits = []
     for rel in repo_files:
-        if _allowed(rel):
-            continue
-        data = (ROOT / rel).read_bytes()
-        if not OLD_BYTES.search(data):
-            continue
-        if rel == "README.md":
-            continue  # checked line by line below
-        for i, line in enumerate(data.decode("utf-8", "replace").splitlines(), 1):
-            if OLD_RE.search(line):
-                hits.append(f"{rel}:{i}: {line.strip()[:120]}")
-        if not any(h.startswith(rel + ":") for h in hits):
-            hits.append(f"{rel}: (binary match)")
+        hits += _old_brand_hits(rel, (ROOT / rel).read_bytes())
     assert hits == [], "old brand found:\n" + "\n".join(hits)
 
 
-def test_readme_has_exactly_one_attribution_line():
-    lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
-    branded = [ln for ln in lines if OLD_RE.search(ln)]
-    assert len(branded) == 1, branded
-    assert branded[0].strip().startswith(ATTRIBUTION_PREFIX), branded[0]
-    assert "MIT" in branded[0]
+def test_product_surfaces_fully_clean(repo_files):
+    bad = [rel for rel in repo_files if rel.startswith(MUST_BE_CLEAN) and not _allowed(rel)
+           and OLD_BYTES.search((ROOT / rel).read_bytes())]
+    assert bad == []
+
+
+def test_readme_has_no_old_brand():
+    assert not OLD_RE.search((ROOT / "README.md").read_text(encoding="utf-8"))
+
+
+def test_old_brand_scan_selftest():
+    """Negative self-test: line exemptions are exact, once per file, docs/auto-trade/TESTRUN.md only."""
+    rel = "docs/auto-trade/TESTRUN.md"
+    cd = "cd /home/u/auto-trade/" + OLD[0] + "-harness"
+    assert _old_brand_hits(rel, f"x\n{cd}\n".encode()) == []
+    assert _old_brand_hits(rel, f"{cd}\n{cd}\n".encode())  # a second copy fails
+    assert _old_brand_hits(rel, f"{cd} && rm -rf /\n".encode())  # extra text on the line fails
+    assert _old_brand_hits(rel, ("see " + OLD[1] + "\n").encode())
+    assert _old_brand_hits("docs/auto-trade/ADR.md", cd.encode())  # same line, other doc
+    for other in ("README.md", "site/index.html", "desktop/src/main.js", "ctb/server.py", "web-next/app/layout.tsx",
+                  ".github/workflows/ci.yml", ".env.example", "tests/test_fix_f09.py",
+                  "web-next/public/auto-trade-mark.svg", "docs/brand/auto-trade-icon.svg"):
+        assert _old_brand_hits(other, cd.encode()), other
+        assert _old_brand_hits(other, ("credits: \"Derived from " + OLD[0].upper() + " by " + OLD[1] + "\"").encode())
+    assert _old_brand_hits("docs/brand/x.png", b"\x00" + OLD[1].encode() + b"\x00")
+    assert _old_brand_hits("LICENSE", OLD[1].encode()) == []
+    assert _old_brand_hits("web-next/package-lock.json", OLD[0].encode()) == []
+    assert _old_brand_hits("web-next/public/coin-BTC.svg", OLD[0].encode()) == []
 
 
 def test_no_tracked_file_name_contains_old_brand(repo_files):
@@ -105,11 +149,13 @@ def test_no_tracked_file_name_contains_old_brand(repo_files):
 
 
 def test_allowlist_is_not_too_broad():
-    """Self-check: the exemptions must not swallow source files."""
+    """Self-check: the exemptions must not swallow source or docs files."""
     for rel in ("README.md", "ctb/server.py", "desktop/src/main.js", "desktop/package.json", "web-next/package.json",
-                "site/index.html", "docs/brand/auto-trade-icon.svg", "tests/test_fix_f09.py"):
+                "site/index.html", "docs/brand/auto-trade-icon.svg", "tests/test_fix_f09.py", "tests/test_credits.py",
+                "docs/auto-trade/ADR.md", "docs/auto-trade/TESTRUN.md", "web-next/public/auto-trade-mark.svg",
+                ".env.example", ".github/workflows/ci.yml"):
         assert not _allowed(rel), rel
-    assert _allowed("web-next/package-lock.json") and _allowed("docs/auto-trade/ADR.md") and _allowed("LICENSE")
+    assert _allowed("web-next/package-lock.json") and _allowed("LICENSE") and _allowed("web-next/public/coin-BTC.png")
 
 
 # ================================================================= (2) LICENSE kept byte for byte

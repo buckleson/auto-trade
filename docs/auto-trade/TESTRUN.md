@@ -185,3 +185,26 @@ skips only if a `package-lock.json` is missing.
 `process.platform !== "win32"`, a const defined that way (`posix`), or `!X` where `X = process.platform === "win32"`.
 Order: dir chmod after `mkdirSync`, rotated chmod between `renameSync` and `createWriteStream`, file chmod after
 `createWriteStream`; `mode: 0o700` / `mode: 0o600` on creation stay.
+
+## Credits + old-brand scrub (`tests/test_credits.py`, updated `tests/test_branding.py`, written against 589a812)
+
+Static, offline, stdlib only. Same commands as above. Not run by the test-writer (py_compile only).
+
+`test_branding.py` now (owner decision: original author details live only in LICENSE):
+- Whole-file exemptions: `LICENSE`, `tests/test_branding.py`, lockfiles, `web-next/public/coin-*`. `docs/auto-trade/**`
+  and the other `web-next/public/` files are scanned. README has no exemption (`test_readme_has_no_old_brand`).
+- Line exemptions (regex fullmatch on the stripped line, each at most once, only in `docs/auto-trade/TESTRUN.md`): the
+  local `cd` checkout path in Commands, and the old G3-7 README note above. Everything under README, `site/`,
+  `desktop/`, `ctb/`, `web-next/`, `.github/`, `.env.example` must be fully clean (`test_product_surfaces_fully_clean`).
+- `test_old_brand_scan_selftest` is the negative self-test (duplicate line, extra text, other files all fail).
+
+`test_credits.py` pins: README `Built by <a href="https://github.com/buckleson">buckleson</a>` in the first 40 lines;
+`site/index.html` `<footer>` has the same link; `desktop/package.json` `author == "buckleson"` and
+`build.copyright` contains `2026 buckleson`; `web-next/package.json` `author == "buckleson"`; exactly one top-level
+`app.setAboutPanelOptions` before `app.whenReady`, with `copyright: "Built by buckleson"`, credits naming no original
+author or "derived from", URLs only under github.com/buckleson; TopBar `<a>` to `https://github.com/buckleson/auto-trade`
+with `target="_blank"` and `rel` containing `noopener`; the six touched files add no URL whose host is new vs
+`git show 2b15bec~1:<file>` (new github.com URLs must be under `/buckleson`; skips without git); LICENSE LF sha256.
+
+Expected failure on 589a812: `test_desktop_package_author_and_copyright`. 2b15bec put `"copyright"` at the top level
+of `desktop/package.json` (mis-indented), not under `build`, where electron-builder reads it. Fix: move it into `build`.
