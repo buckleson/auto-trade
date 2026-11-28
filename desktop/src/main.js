@@ -94,9 +94,17 @@ let logTail = [];
 let logStream = null;
 
 function openLog() {
+  const posix = process.platform !== "win32";
   fs.mkdirSync(LOG_DIR, { recursive: true, mode: 0o700 });
-  try { if (fs.statSync(LOG_FILE).size > 5 * 1024 * 1024) fs.renameSync(LOG_FILE, LOG_FILE + ".1"); } catch { /* none yet */ }
+  if (posix) { try { fs.chmodSync(LOG_DIR, 0o700); } catch { /* best effort */ } }
+  try {
+    if (fs.statSync(LOG_FILE).size > 5 * 1024 * 1024) {
+      fs.renameSync(LOG_FILE, LOG_FILE + ".1");
+      if (posix) { try { fs.chmodSync(LOG_FILE + ".1", 0o600); } catch { /* best effort */ } }
+    }
+  } catch { /* none yet */ }
   logStream = fs.createWriteStream(LOG_FILE, { flags: "a", mode: 0o600 });
+  if (posix) { try { fs.chmodSync(LOG_FILE, 0o600); } catch { /* best effort */ } }
 }
 function onOutput(buf) {
   const text = buf.toString("utf8");
