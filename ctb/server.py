@@ -38,6 +38,10 @@ PUSH_MS = 100
 DEV_ORIGINS = {"localhost:3000", "127.0.0.1:3000"}  # `next dev`
 
 
+def _dev_origins() -> set[str]:
+    return DEV_ORIGINS if os.environ.get("CTB_DEV_CORS") == "1" else set()
+
+
 LOCAL_HOSTNAMES = {"127.0.0.1", "localhost", "[::1]"}
 
 
@@ -49,7 +53,7 @@ def _allowed_host(host: str, bind_host: str) -> bool:
 
 def _allowed_origin(origin: str, host: str) -> bool:
     o = origin.split("://", 1)[-1]
-    return o == host or o in DEV_ORIGINS
+    return o == host or o in _dev_origins()
 
 
 def j(data: Any, status: int = 200) -> web.Response:
@@ -60,7 +64,7 @@ def j(data: Any, status: int = 200) -> web.Response:
 async def dev_cors(request: web.Request, handler):
     """Let `next dev` on :3000 call this API while developing the UI. Only those two origins."""
     origin = request.headers.get("Origin", "")
-    dev = origin.split("://", 1)[-1] in DEV_ORIGINS
+    dev = origin.split("://", 1)[-1] in _dev_origins()
     if dev and request.method == "OPTIONS":
         resp = web.Response(status=204)
     else:
