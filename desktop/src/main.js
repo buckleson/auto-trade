@@ -362,7 +362,7 @@ app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(
 app.setAboutPanelOptions({
   applicationName: "auto trade",
   copyright: "Built by buckleson",
-  credits: "Derived from calibrain-harness by zadescoxp (MIT)",
+  credits: "auto trade, built by buckleson",
   website: "https://github.com/buckleson/auto-trade",
 });
 

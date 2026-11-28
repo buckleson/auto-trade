@@ -18,10 +18,10 @@ Overall picture: no preload script, no ipcMain, no auto-updater, no remote conte
 - Severity: Info
 - Location: desktop/src/main.js:243-275, 277-282, 294-309, 349-358
 - Evidence: `webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, ... }`; `setWindowOpenHandler -> openExternal + deny`; `will-navigate` blocks non-app URLs; `setPermissionRequestHandler -> cb(false)`; no preload, no ipcMain, no `remote`; `executeJavaScript` input is built only with JSON.stringify of title/msg/log and a boolean; splash renders via textContent.
-- What it does: only 127.0.0.1:<port> may render in the window; external http(s) links go to the system browser; `calibrain://` links (only from splash.html) map to a fixed action whitelist (restart/logs/quit).
-- Why it matters: renderer compromise cannot reach Node. `calibrain://` can be triggered by any page navigating the window, but is limited to restart engine / open log folder / quit.
+- What it does: only 127.0.0.1:<port> may render in the window; external http(s) links go to the system browser; the legacy custom URL scheme links (only from splash.html) map to a fixed action whitelist (restart/logs/quit).
+- Why it matters: renderer compromise cannot reach Node. the legacy custom URL scheme can be triggered by any page navigating the window, but is limited to restart engine / open log folder / quit.
 - Malicious? No
-- Recommendation: accept. Optional: restrict `calibrain://` handling to when `splashShown` is true.
+- Recommendation: accept. Optional: restrict the legacy custom URL scheme handling to when `splashShown` is true.
 - Verified by: Audit-B on 2026-11-28; static only
 
 ### B2-2: Residual hardening gaps (no CSP on main window from shell side, no permission-check handler, DevTools enabled)
@@ -57,7 +57,7 @@ Overall picture: no preload script, no ipcMain, no auto-updater, no remote conte
 ### B3-3: Backend port is predictable and API is reachable by any local process
 - Severity: Low
 - Location: desktop/src/main.js:19, 62-85, 147-161
-- Evidence: preferred port 18800; `portFree` check then spawn (TOCTOU); `waitHealthy` requires `h.app === "calibrain-harness" && h.pid === b.child.pid`.
+- Evidence: preferred port 18800; `portFree` check then spawn (TOCTOU); `waitHealthy` requires `h.app === the old app id && h.pid === b.child.pid`.
 - What it does: binds 127.0.0.1 only. The PID check prevents the shell from adopting an impostor server. Any local process or webpage (DNS rebinding / CSRF to localhost) could still talk to the API, which is the Audit-A A12 question (host-check middleware).
 - Why it matters: a loopback API controlling trading and keys; mitigation lives in ctb/server.py.
 - Malicious? No

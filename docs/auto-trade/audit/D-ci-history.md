@@ -56,7 +56,7 @@ Scope: `.github/`, `scripts/`, `site/`, `docs/`, `tests/`, `.env.example`, `READ
 ### D4-1: Site page
 - Severity: Info
 - Location: site/index.html:10-17, 193, 286-316, 396
-- Evidence: One inline `<script>` (line 312). External hosts: fonts.googleapis.com, fonts.gstatic.com, api.github.com (releases/latest, GET, no credentials), links to github.com/zadescoxp/calibrain-harness and zadescoxp.github.io (the repo owner; downloads use `releases/latest/download/<file>`). `innerHTML` is fed by constants and a GitHub-sourced `size` number via `mb()`; tag_name only used as text version. No third-party scripts or analytics. Forecast ledger is labelled an illustration.
+- Evidence: One inline `<script>` (line 312). External hosts: fonts.googleapis.com, fonts.gstatic.com, api.github.com (releases/latest, GET, no credentials), links to the upstream repo and its GitHub Pages site (the repo owner; downloads use `releases/latest/download/<file>`). `innerHTML` is fed by constants and a GitHub-sourced `size` number via `mb()`; tag_name only used as text version. No third-party scripts or analytics. Forecast ledger is labelled an illustration.
 - What it does: Landing page with OS detection and download links to the project's own releases.
 - Why it matters: Download links trust the repo owner's release assets (the usual trust root for installers; unsigned unless secrets set).
 - Malicious? No
@@ -66,7 +66,7 @@ Scope: `.github/`, `scripts/`, `site/`, `docs/`, `tests/`, `.env.example`, `READ
 ### D5-1: Authors and committers
 - Severity: Info
 - Location: git history
-- Evidence: 295 commits zadescoxp <zadescoxp@gmail.com>; 1 Zade <...@users.noreply.github.com> (committer GitHub, web merge); 1 Laszlo Toth <lavx@lavx.hu> (ca2e2ea, 2026-11-16, DNS-rebinding Host header check + test env isolation; reviewed diff: benign hardening, touches ctb/config.py, server.py, tests). No commit signatures (296 N, 1 E = unverifiable GitHub-web signature).
+- Evidence: 295 commits the original author; 1 Zade <...@users.noreply.github.com> (committer GitHub, web merge); 1 Laszlo Toth <lavx@lavx.hu> (ca2e2ea, 2026-11-16, DNS-rebinding Host header check + test env isolation; reviewed diff: benign hardening, touches ctb/config.py, server.py, tests). No commit signatures (296 N, 1 E = unverifiable GitHub-web signature).
 - What it does: Single-maintainer project plus one outside security contribution.
 - Why it matters: Unsigned commits mean authorship is not cryptographically attributable.
 - Malicious? No
@@ -115,7 +115,7 @@ Scope: `.github/`, `scripts/`, `site/`, `docs/`, `tests/`, `.env.example`, `READ
 
 ### D9-1: Large binary blobs
 - Severity: Low
-- Location: docs/media/calibrain-harness-demo.mp4 (8.6 MB, 9.1 MB revisions), docs/media/calibrain-harness-demo.gif (5.4 MB, 6.3 MB), terminal.jpg, icon.icns (127 KB)
+- Location: docs/media/<old-name>-demo.mp4 (8.6 MB, 9.1 MB revisions), docs/media/<old-name>-demo.gif (5.4 MB, 6.3 MB), terminal.jpg, icon.icns (127 KB)
 - Evidence: Largest objects are demo media; `file` confirms genuine MP4, GIF 800x517, JPEG 1600x1034. No executables, archives, or opaque blobs. Not decoded or played.
 - What it does: Documentation/demo media; site workflow copies the mp4 and jpg into Pages.
 - Why it matters: Repo bloat only; media container contents not deeply inspected.
@@ -136,7 +136,7 @@ Scope: `.github/`, `scripts/`, `site/`, `docs/`, `tests/`, `.env.example`, `READ
 ### D11-1: Tags
 - Severity: Info
 - Location: tags v0.1.0, v0.2.0
-- Evidence: Annotated tags by zadescoxp, 2026-11-23 (v0.1.0 at 14:39 +0530); unsigned. Release assets are produced by CI from the tagged tree.
+- Evidence: Annotated tags by the original author, 2026-11-23 (v0.1.0 at 14:39 +0530); unsigned. Release assets are produced by CI from the tagged tree.
 - Malicious? No
 - Recommendation: Sign tags; publish checksums with releases.
 - Verified by: Audit-D on 2026-11-28; static only

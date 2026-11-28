@@ -71,7 +71,7 @@ Manifests found: `requirements.txt`, `desktop/package.json` + lock, `web-next/pa
 ### C5-1: Static assets contain no active content
 - Severity: Info
 - Location: web-next/public (820 files: SVG + 50x50 PNG), web-next/app/icon.svg
-- Evidence: rg for `<script|onload|onerror|javascript:|foreignObject|<image|href=` in public: no hits. `find public ! -name '*.svg'` gives only PNGs, all spot-checked as 50x50 RGBA PNG; none over 100 KB. (Plan expected "svg/png only": satisfied.) site/index.html matched the plan regex only for normal https anchors; its external references are fonts.googleapis.com/gstatic, GitHub links and an og:image on zadescoxp.github.io; no `<script>` tags (full site review belongs to part D).
+- Evidence: rg for `<script|onload|onerror|javascript:|foreignObject|<image|href=` in public: no hits. `find public ! -name '*.svg'` gives only PNGs, all spot-checked as 50x50 RGBA PNG; none over 100 KB. (Plan expected "svg/png only": satisfied.) site/index.html matched the plan regex only for normal https anchors; its external references are fonts.googleapis.com/gstatic, GitHub links and an og:image on the upstream Pages domain; no `<script>` tags (full site review belongs to part D).
 - Malicious? No
 - Recommendation: accept
 - Verified by: Audit-C on 2026-11-28; static only

@@ -35,7 +35,7 @@ docs/auto-trade/        planning docs (this folder) and findings/
 ## Running tests (found by reading README.md:146-186, 616 and desktop.yml; Haiku-run executes these exactly)
 
 ```bash
-cd /home/vijay_buckleson_com/auto-trade/calibrain-harness
+cd /home/vijay_buckleson_com/auto-trade/<repo-dir>
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt     # aiohttp, pytest
 .venv/bin/python -m pytest -q tests                                       # offline unit tests
 # UI (only when web-next files changed):

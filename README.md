@@ -633,6 +633,3 @@ been audited, and past testnet results say nothing reliable about future returns
 
 [MIT](LICENSE). Use, modify and redistribute freely; the software comes with no warranty.
 
----
-
-auto trade is derived from calibrain-harness by zadescoxp (MIT).

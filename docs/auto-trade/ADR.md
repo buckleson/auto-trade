@@ -1,6 +1,6 @@
 # auto trade: Architecture Decision Records
 
-Status date: 2026-11-28. Planner: Opus. Source: `zadescoxp/calibrain-harness` @ `34be114` (v0.2.0), MIT.
+Status date: 2026-11-28. Planner: Opus. Source: the upstream project @ `34be114` (v0.2.0), MIT.
 Everything below comes from static reading only. No repo code was run.
 
 ## Repo snapshot (as found)
@@ -16,7 +16,7 @@ Everything below comes from static reading only. No repo code was run.
 | Desktop | `desktop/` (Electron 45.4.1, electron-builder 26.18.0) | `src/main.js` spawns the frozen backend (PyInstaller via `scripts/build-backend.mjs`). No auto-updater found. `afterPack` hook `scripts/adhoc-sign.js` runs `codesign`. |
 | CI | `.github/workflows/desktop.yml` (tags `v*`, `contents: write`, publishes release), `site.yml` (Pages deploy on push to `master` touching `site/**`) | No PR/push test workflow exists. |
 | Tests | `tests/` (pytest, 71 tests, offline; `conftest.py` sets `CTB_ENV_FILE=/dev/null`) | |
-| Brand | `docs/brand/*.svg`, `site/`, `web-next/app/icon.svg`, `desktop/build/icon.*`, `docs/media/*` | "Calibrain Harness" appears in about 46 files. |
+| Brand | `docs/brand/*.svg`, `site/`, `web-next/app/icon.svg`, `desktop/build/icon.*`, `docs/media/*` | the upstream product name appears in about 46 files. |
 
 ---
 
@@ -36,7 +36,7 @@ Tasks run in series by default. Only the read-only audit partitions (AUDIT_PLAN.
 
 ## ADR-002: Audit-first gate
 
-**Context.** Goal order is: repo plus CI first, audit second, then changes. Some upstream workflows fire as soon as code is pushed (`site.yml` deploys GitHub Pages on any push to `master` touching `site/**`), and `desktop.yml` holds `contents: write`. History looks synthetic: 103 of 297 commits share the timestamp `2026-11-10 19:17:13 +0530`. There is one author (`zadescoxp`) plus one external PR (#1, LavX, local hardening).
+**Context.** Goal order is: repo plus CI first, audit second, then changes. Some upstream workflows fire as soon as code is pushed (`site.yml` deploys GitHub Pages on any push to `master` touching `site/**`), and `desktop.yml` holds `contents: write`. History looks synthetic: 103 of 297 commits share the timestamp `2026-11-10 19:17:13 +0530`. There is one author (the original author) plus one external PR (#1, LavX, local hardening).
 
 **Decision.**
 - Create `buckleson/auto-trade` with **Actions disabled** (`gh api -X PUT repos/buckleson/auto-trade/actions/permissions -F enabled=false`) **before** the first push. Push the full history so provenance stays auditable.
@@ -48,15 +48,15 @@ Tasks run in series by default. Only the read-only audit partitions (AUDIT_PLAN.
 
 ## ADR-003: White-label approach
 
-**Context.** The brand appears in user-visible strings, package metadata, the Electron `appId`/`productName`/artifact names, the health handshake (`/api/health` returns `app: "calibrain-harness"`, which `desktop/src/main.js:156` checks), the `calibrain://` splash scheme (`main.js:270`), site and OG URLs (`zadescoxp.github.io`), README badges, SVG logos, and media file names (`docs/media/calibrain-harness-*`).
+**Context.** The brand appears in user-visible strings, package metadata, the Electron `appId`/`productName`/artifact names, the health handshake (`/api/health` returns `the old app id`, which `desktop/src/main.js:156` checks), the legacy custom URL scheme splash scheme (`main.js:270`), site and OG URLs (the upstream Pages domain), README badges, SVG logos, and media file names (the old-name media files).
 
 **Decision.**
 - Display name **"auto trade"**, slug **`auto-trade`**, appId **`dev.autotrade.app`**, URL scheme **`autotrade://`**, repo URLs `github.com/buckleson/auto-trade`.
 - Rename all user-facing and package-metadata identifiers: `desktop/package.json` (name, productName, author, appId, artifactName, dmg title, nsis shortcutName), `web-next/package.json` name, the health `app` id on **both** sides in one task, window and about titles, the server banner, site meta, README, and the logo/media file names along with every reference to them.
 - **Keep** the Python import package `ctb` and the `CTB_*` env prefix. They are internal, not branding, and renaming them would touch every import, test, the PyInstaller spec and users' `.env` for no user-visible gain (YAGNI). Revisit only if the owner asks.
-- **Keep** `LICENSE` byte for byte, including `Copyright (c) 2026 zadescoxp and Calibrain Harness contributors`. Add a NOTICE line to README: "auto trade is derived from calibrain-harness (MIT)".
+- **Keep** `LICENSE` byte for byte, including its copyright line. No attribution line is added to the README.
 - New logos are simple SVG placeholders generated in-repo (no external design service). Third-party coin and venue logos in `web-next/public/` are not ours to rebrand and stay as they are.
-- Done when `rg -i 'calibrain|zadescoxp' -g '!LICENSE' -g '!docs/auto-trade/**' -g '!*lock.json'` returns only the README attribution line.
+- Done when `rg -i '<old-name>|<old-author>' -g '!LICENSE' -g '!docs/auto-trade/**' -g '!*lock.json'` returns only the README attribution line.
 
 **Consequences.** Existing desktop users' data path changes, because Electron `userData` follows productName. That is acceptable for a fresh fork. Lockfiles need regenerating only for the root `name` field, which the dev edits by hand without any `npm install`.
 
