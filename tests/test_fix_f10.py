@@ -8,9 +8,11 @@ run under node with a fake parent env (fake values only), else that test skips.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -155,7 +157,7 @@ def test_fixed_overrides_kept_after_spread(src, key, value):
 
 
 # ---------------------------------------------------------------- optional: the real function under node
-def test_real_backend_env_under_node(tmp_path, src):
+def test_real_backend_env_under_node(tmp_path, src, allow):
     node = shutil.which("node")
     if not node:
         pytest.skip("node not on PATH")
@@ -164,21 +166,35 @@ def test_real_backend_env_under_node(tmp_path, src):
     script.write_text(
         'const HOME = "/fake/app-home";\n' + decl + "\n" + _backend_env_fn(src) + "\n"
         'process.stdout.write(JSON.stringify(backendEnv(8801, "/fake/ui")));\n', encoding="utf-8")
-    parent = {n: "fake" for n in DENIED if n and n.strip() == n and "\n" not in n}
-    parent.update({"Path": "/usr/bin:/bin", "SystemRoot": "C:\\Windows", "LC_ALL": "C.UTF-8", "TZ": "UTC",
-                   "CTB_HOST": "0.0.0.0", "CTB_HOME": "/attacker", "PYTHONIOENCODING": "latin-1"})
-    # node itself needs a PATH-like var on some systems; "Path" (Windows casing) doubles as that check on POSIX
-    parent["PATH"] = "/usr/bin:/bin"
+    # Real parent env so node itself runs (PATH, SYSTEMROOT, ...); only harmless fake secrets are added.
+    # Loader-injection names (LD_PRELOAD, DYLD_*) are covered statically by test_denied_names_blocked, because
+    # dyld/ld.so would honour them in the real node process.
+    fakes = {"AWS_SECRET_ACCESS_KEY": "fake", "GITHUB_TOKEN": "fake", "KAIROS_API_KEY": "fake",
+             "HTTPS_PROXY": "http://fake", "OPENAI_API_KEY": "fake", "BYBIT_API_SECRET": "fake",
+             "CTB_TRADING_ENABLED": "fake"}
+    overrides = {"LC_ALL": "C.UTF-8", "TZ": "UTC", "CTB_HOST": "0.0.0.0", "CTB_HOME": "/attacker",
+                 "PYTHONIOENCODING": "latin-1"}
+    parent = dict(os.environ)
+    parent.update(fakes)
+    parent.update(overrides)
+    win = sys.platform == "win32"
+    norm = (lambda k: k.upper()) if win else (lambda k: k)
     r = subprocess.run([node, str(script)], capture_output=True, text=True, timeout=60, cwd=str(tmp_path), env=parent)
     assert r.returncode == 0, r.stderr
     child = json.loads(r.stdout)
-    for n in ("Path", "PATH", "SystemRoot", "LC_ALL", "TZ"):
-        assert child.get(n) == parent[n], n
-    leaked = sorted(k for k in child if k in parent and k not in ("Path", "PATH", "SystemRoot", "LC_ALL", "TZ")
-                    and k not in FIXED)
+    child_n = {norm(k): v for k, v in child.items()}
+    parent_n = {norm(k): v for k, v in parent.items()}
+    assert "PATH" in parent_n, "test needs a real PATH"
+    for n in ("PATH", "LC_ALL", "TZ"):
+        assert child_n.get(n) == parent_n[n], n
+    if win:
+        assert child_n.get("SYSTEMROOT") == parent_n["SYSTEMROOT"]
+    for n in fakes:
+        assert norm(n) not in child_n, n
+    leaked = sorted(k for k in child if not _ok(allow, k) and norm(k) not in {norm(f) for f in FIXED})
     assert leaked == [], leaked
-    assert child["CTB_HOST"] == "127.0.0.1"
-    assert child["CTB_HOME"] == "/fake/app-home"
-    assert child["CTB_PORT"] == "8801" and child["CTB_UI_DIR"] == "/fake/ui"
-    assert child["PYTHONIOENCODING"] == "utf-8"
-    assert set(child) <= set(parent) | set(FIXED)
+    assert child_n["CTB_HOST"] == "127.0.0.1"
+    assert child_n["CTB_HOME"] == "/fake/app-home"
+    assert child_n["CTB_PORT"] == "8801" and child_n["CTB_UI_DIR"] == "/fake/ui"
+    assert child_n["PYTHONIOENCODING"] == "utf-8"
+    assert set(child_n) <= {norm(k) for k in parent} | {norm(k) for k in FIXED}

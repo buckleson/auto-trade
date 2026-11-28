@@ -113,8 +113,20 @@ def test_allowlist_is_not_too_broad():
 
 
 # ================================================================= (2) LICENSE kept byte for byte
+def _lf_sha256(data: bytes) -> str:
+    """sha256 with CRLF normalised to LF (Windows checkouts convert LICENSE line endings)."""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
 def test_license_sha256_unchanged():
-    assert hashlib.sha256((ROOT / "LICENSE").read_bytes()).hexdigest() == LICENSE_SHA256
+    assert _lf_sha256((ROOT / "LICENSE").read_bytes()) == LICENSE_SHA256
+
+
+def test_license_hash_selftest():
+    data = (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
+    assert _lf_sha256(data.replace(b"\n", b"\r\n")) == _lf_sha256(data)  # CRLF checkout still matches
+    assert _lf_sha256(data + b" ") != LICENSE_SHA256  # a real content change still fails
+    assert _lf_sha256(data.replace(b"a", b"b", 1)) != LICENSE_SHA256
 
 
 def test_license_still_names_original_authors():
