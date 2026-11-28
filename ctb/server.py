@@ -102,7 +102,11 @@ _CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'
 def _harden(resp: web.StreamResponse) -> None:
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
-    if resp.content_type == "text/html":
+    # FileResponse only sets its content type at prepare() time (after this runs), so use the file suffix.
+    path = getattr(resp, "_path", None) if isinstance(resp, web.FileResponse) else None
+    is_html = (str(path).lower().endswith((".html", ".htm")) if path is not None
+               else resp.content_type == "text/html")
+    if is_html:
         resp.headers["Content-Security-Policy"] = _CSP
 
 
