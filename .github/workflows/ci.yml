@@ -38,6 +38,7 @@ jobs:
           cache: npm
           cache-dependency-path: web-next/package-lock.json
       - run: npm ci --prefix web-next
+      # Build first: Next.js generates the global LayoutProps/PageProps types during the build.
+      - run: npm run build --prefix web-next
       - run: npx --prefix web-next tsc --noEmit -p web-next
       - run: npm run lint --prefix web-next
-      - run: npm run build --prefix web-next
