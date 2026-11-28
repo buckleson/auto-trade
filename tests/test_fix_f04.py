@@ -9,12 +9,19 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 REQ = ROOT / "requirements.txt"
-PIN = re.compile(r"^[A-Za-z0-9_.-]+==[0-9][^ ]*$")
+# exact `==` pin, optionally followed by ONLY the marker `; sys_platform == "win32"`
+MARKER = r'\s*;\s*sys_platform == "win32"'
+PIN = re.compile(r"^[A-Za-z0-9_.-]+==[0-9][^\s;]*(?:" + MARKER + r")?$")
 LOOSE = re.compile(r">=|~=|<|\*")  # the plan's acceptance grep: rg -n '>=|~=|<|\*' requirements.txt
 
 
 def norm(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()  # PEP 503
+
+
+def strip_marker(line: str) -> str:
+    """Drop the allowed win32 marker (the line must already have matched PIN)."""
+    return re.sub(MARKER + "$", "", line)
 
 
 def problems(text: str) -> list[str]:
@@ -36,7 +43,7 @@ def problems(text: str) -> list[str]:
         if not PIN.match(line):
             out.append(f"{n}: not an exact pin: {line}")
             continue
-        key = norm(line.split("==", 1)[0])
+        key = norm(line.split("==", 1)[0])  # name precedes the first `==`, marker or not
         if key in seen:
             out.append(f"{n}: duplicate of line {seen[key]}: {line}")
         seen[key] = n
@@ -48,7 +55,7 @@ def pins(text: str) -> dict[str, str]:
     for raw in text.splitlines():
         line = raw.strip()
         if line and not line.startswith("#") and PIN.match(line):
-            name, ver = line.split("==", 1)
+            name, ver = strip_marker(line).split("==", 1)
             out[norm(name)] = ver
     return out
 
@@ -61,6 +68,11 @@ def pins(text: str) -> dict[str, str]:
     "aiohttp==3.14.5\n\n# trailing comment\npytest==9.2.0\n",
     "  aiohttp==3.14.5  \n",
     "typing_extensions==4.16.0\nPygments==2.21.0\n",
+    'colorama==0.4.6 ; sys_platform == "win32"',
+    'colorama==0.4.6; sys_platform == "win32"',
+    'colorama==0.4.6;sys_platform == "win32"',
+    'colorama==0.4.6   ;   sys_platform == "win32"  ',
+    'aiohttp==3.14.5\ncolorama==0.4.6 ; sys_platform == "win32"\npytest==9.2.0\n',
 ])
 def test_validator_accepts_good_files(text):
     assert problems(text) == []
@@ -94,6 +106,26 @@ def test_validator_accepts_good_files(text):
     "aiohttp==3.14.5\nAIOHTTP==3.14.5",
     "typing_extensions==4.16.0\ntyping-extensions==4.16.0",
     "zope.interface==1.0\nzope_interface==1.0",
+    'colorama>=0.4.6 ; sys_platform == "win32"',
+    'colorama~=0.4.6 ; sys_platform == "win32"',
+    'colorama==0.4.* ; sys_platform == "win32"',
+    'colorama ; sys_platform == "win32"',
+    'colorama==0.4.6 ; python_version < "3.9"',
+    'colorama==0.4.6 ; sys_platform == "linux"',
+    'colorama==0.4.6 ; sys_platform != "win32"',
+    "colorama==0.4.6 ; sys_platform == 'win32'",
+    'colorama==0.4.6 ; sys_platform == "win32" and python_version < "3.9"',
+    'colorama==0.4.6 ; sys_platform == "win32" or os_name == "nt"',
+    'colorama==0.4.6 ; sys_platform == "win32" # c',
+    'colorama==0.4.6 ; sys_platform=="win32"',
+    'colorama==0.4.6 sys_platform == "win32"',
+    'colorama==0.4.6 ; ',
+    'colorama==0.4.6 ; sys_platform == "win32" --hash=sha256:abc',
+    '-r other.txt ; sys_platform == "win32"',
+    'git+https://x.test/c.git ; sys_platform == "win32"',
+    'colorama @ https://x.test/c.whl ; sys_platform == "win32"',
+    'colorama==0.4.6 ; sys_platform == "win32"\nColorama==0.4.6 ; sys_platform == "win32"',
+    'colorama==0.4.6 ; sys_platform == "win32"\ncolorama==0.4.6',
 ])
 def test_validator_rejects_bad_lines(text):
     assert problems(text) != []
@@ -112,6 +144,7 @@ def test_plan_acceptance_greps():
         line = raw.strip()
         if line and not line.startswith("#"):
             assert PIN.match(line), line
+            assert not line.startswith("-"), line
 
 
 def test_direct_deps_present():
