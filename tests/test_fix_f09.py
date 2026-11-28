@@ -139,10 +139,10 @@ def test_is_app_url_pins_loopback_and_port(src):
     assert 'u.hostname === "127.0.0.1"' in m.group(1) and "Number(u.port) === port" in m.group(1)
 
 
-@pytest.mark.xfail(strict=False, reason="F-09 item (4) is optional (B2-1): calibrain:// actions are not gated on splashShown")
+@pytest.mark.xfail(strict=False, reason="F-09 item (4) is optional (B2-1): autotrade:// actions are not gated on splashShown")
 def test_optional_splash_actions_only_while_splash_shown(src):
     code = _code(src)
     m = re.search(r"function splashAction\([^)]*\)\s*\{(.*?)\n\}", code, re.S)
     gated_fn = bool(m and "splashShown" in m.group(1))
-    gated_nav = bool(re.search(r"calibrain://[^\n]*splashShown|splashShown[^\n]*calibrain://", code))
+    gated_nav = bool(re.search(r"autotrade://[^\n]*splashShown|splashShown[^\n]*autotrade://", code))
     assert gated_fn or gated_nav

@@ -153,3 +153,35 @@ Plan-vs-code choices the tests pin (raise to Opus-plan if one looks wrong):
 
 In GitHub CI (`actions/checkout`, depth 1), the git-based tests in other files (commits `34be114`, `b0fb33d`) skip as
 documented above; `node`-based tests run because `web` is a separate job, so in `python` they skip unless node is preinstalled.
+
+## G3-7 + F-11 (`tests/test_branding.py`, `tests/test_fix_f11.py`, written against 654be34)
+
+Static, offline, stdlib only. Same commands as above. Also updated: `tests/test_fix_f05.py` (`SEED_HEAD` now
+`# auto trade settings and keys. ...`, matching `ctb/config.py`) and `tests/test_fix_f09.py` (optional splash-gating
+xfail now names `autotrade://`; still `xfail(strict=False)`, so XPASS or XFAIL are both fine).
+
+Expected on the current code: **all pass, no xfails**. One possible skip: `test_package_and_lockfile_root_names[*]`
+skips only if a `package-lock.json` is missing.
+
+`test_branding.py` pins:
+- Repo walk = `git ls-files` (tracked files only) when git and `.git` exist, else `os.walk` skipping `.git`,
+  `.venv-test`, `.venv`, `.claude`, `node_modules`, `__pycache__`, build output. Old-brand matches are allowed only in
+  `LICENSE`, `docs/auto-trade/**`, `web-next/public/**`, lockfiles (`*-lock.json`, `yarn.lock`, ...), the test file
+  itself, and exactly one README line starting `auto trade is derived from calibrain-harness` and containing `MIT`.
+  An untracked file containing the old brand fails only in the os.walk fallback.
+- LICENSE sha256 `625e098a...397e` (= `git show 34be114:LICENSE`).
+- `/api/health` `app` in `ctb/server.py` == the single `h.app === "..."` in `desktop/src/main.js` == `auto-trade`.
+- `site/index.html` relative `media/x` / `brand/x` (and `github.io/auto-trade/media/x`) are resolved as `docs/media/x`
+  / `docs/brand/x` (the site deploy copies them next to the page); every such path and every `docs/brand|media/` path
+  in README must exist.
+- Desktop: name/productName/appId/artifactName `auto-trade-${os}-${arch}.${ext}`, dmg title, nsis shortcutName; site
+  BUILDS file names follow the artifact pattern; `autotrade://` in main.js and splash.html, no old-brand scheme.
+- SVGs in `docs/brand/`: well-formed XML, root `svg`, no `<script`, `on*=` handlers, `<foreignObject`, `@import`,
+  external/`javascript:`/`data:` href or `url(http`; every `href` attribute must be a `#fragment` (xmlns is allowed).
+- Every `"User-Agent": "..."` under `ctb/` contains `auto-trade/<ver>` (today only `ctb/market/context.py`).
+
+`test_fix_f11.py` pins: inside `openLog`, exactly three `fs.chmodSync` calls (`LOG_DIR, 0o700`; `LOG_FILE + ".1", 0o600`;
+`LOG_FILE, 0o600`), each with `try` as the innermost block, an empty `catch`, and an enclosing `if` whose condition is
+`process.platform !== "win32"`, a const defined that way (`posix`), or `!X` where `X = process.platform === "win32"`.
+Order: dir chmod after `mkdirSync`, rotated chmod between `renameSync` and `createWriteStream`, file chmod after
+`createWriteStream`; `mode: 0o700` / `mode: 0o600` on creation stay.

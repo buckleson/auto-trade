@@ -17,7 +17,7 @@ from ctb import config
 
 posix_only = pytest.mark.skipif(os.name != "posix", reason="POSIX file modes / symlinks")
 KEYS = ("CTB_F05_KEY", "CTB_F05_OTHER", "CTB_F05_NEW", "KAIROS_API_KEY", "BYBIT_DEMO_API_SECRET")
-SEED_HEAD = "# Calibrain Harness settings and keys. Edited from the app (KEYS / CONFIG).\n"
+SEED_HEAD = "# auto trade settings and keys. Edited from the app (KEYS / CONFIG).\n"
 
 
 def _mode(p: Path) -> int:
