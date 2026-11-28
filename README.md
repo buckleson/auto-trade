@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/calibrain-harness-logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/brand/calibrain-harness-logo-light.svg">
-    <img alt="Calibrain Harness" src="docs/brand/calibrain-harness-logo-light.svg" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/auto-trade-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/auto-trade-logo-light.svg">
+    <img alt="auto trade" src="docs/brand/auto-trade-logo-light.svg" width="420">
   </picture>
 </p>
 
