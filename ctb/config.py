@@ -29,8 +29,13 @@ def _init_home() -> None:
     except OSError:
         pass
     if not ENV_PATH.exists():
-        ENV_PATH.write_text("# Calibrain Harness settings and keys. Edited from the app (KEYS / CONFIG).\n"
-                            "CTB_VENUE=demo\n", encoding="utf-8")
+        try:
+            fd = os.open(ENV_PATH, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write("# Calibrain Harness settings and keys. Edited from the app (KEYS / CONFIG).\n"
+                        "CTB_VENUE=demo\n")
+        except FileExistsError:
+            pass
     try:
         os.chmod(ENV_PATH, 0o600)
     except OSError:
@@ -91,7 +96,10 @@ def save_env(updates: dict[str, str], path: Path = ENV_PATH) -> None:
         out.append(line)
     out += [f"{k}={v}" for k, v in updates.items() if k not in done]
     tmp = path.with_suffix(".tmp")
-    tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+    tmp.unlink(missing_ok=True)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
     os.chmod(tmp, 0o600)
     tmp.replace(path)
     os.environ.update(updates)
