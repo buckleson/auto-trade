@@ -125,13 +125,50 @@ def test_same_dependency_names_as_base_and_within_old_ranges(pkg):
             assert new == old, f"{name}: exact pin changed {old} -> {new}"
 
 
+WHITE_LABEL_NAME = "auto-trade"  # intended white-label rename: the only allowed non-spec lock change
+
+
+def _lock_problems(base: dict, cur: dict) -> list[str]:
+    """Differences between base and current lock other than the white-label name and packages[""] dependency specs."""
+    base, cur = json.loads(json.dumps(base)), json.loads(json.dumps(cur))
+    b_root, c_root = base["packages"].pop(""), cur["packages"].pop("")
+    problems = []
+    # allow ONLY the name change, and only to the white-label name
+    for b, c in ((base, cur), (b_root, c_root)):
+        if b.get("name") != c.get("name"):
+            if c.get("name") != WHITE_LABEL_NAME:
+                problems.append(f"name changed to {c.get('name')!r}")
+            b["name"] = c.get("name")
+    if base != cur:
+        problems.append("lock changed outside packages[\"\"]")
+    for k in set(b_root) | set(c_root):
+        if k not in SECTIONS and k != "name" and b_root.get(k) != c_root.get(k):
+            problems.append(f"packages[\"\"].{k} changed")
+    return problems
+
+
 def test_lock_changed_only_in_root_specs():
     base = _git_json("web-next/package-lock.json")
     if base is None:
         pytest.skip(f"git or commit {BASE} not available")
     cur = json.loads(LOCK.read_text(encoding="utf-8"))
-    b_root, c_root = base["packages"].pop(""), cur["packages"].pop("")
-    assert base == cur, "only packages[\"\"] may change (hand edit, no npm install)"
-    for k in set(b_root) | set(c_root):
-        if k not in SECTIONS:
-            assert b_root.get(k) == c_root.get(k), k
+    assert _lock_problems(base, cur) == []
+
+
+def test_lock_diff_check_still_catches_other_changes():
+    base = {"name": "web-next", "version": "1.0.0", "packages": {
+        "": {"name": "web-next", "version": "1.0.0", "dependencies": {"a": "1.0.0"}},
+        "node_modules/a": {"version": "1.0.0", "resolved": REGISTRY + "a/-/a-1.0.0.tgz"}}}
+    ok = json.loads(json.dumps(base))
+    ok["name"] = ok["packages"][""]["name"] = WHITE_LABEL_NAME
+    ok["packages"][""]["dependencies"]["a"] = "1.0.1"
+    assert _lock_problems(base, ok) == []
+    for mutate in (
+        lambda d: d["packages"]["node_modules/a"].__setitem__("resolved", "https://evil.example/a.tgz"),
+        lambda d: d["packages"]["node_modules/a"].__setitem__("version", "9.9.9"),
+        lambda d: d.__setitem__("name", "other"),
+        lambda d: d["packages"][""].__setitem__("version", "2.0.0"),
+    ):
+        bad = json.loads(json.dumps(ok))
+        mutate(bad)
+        assert _lock_problems(base, bad), "unexpected lock change was not caught"

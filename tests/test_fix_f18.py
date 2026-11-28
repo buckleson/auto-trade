@@ -23,6 +23,8 @@ BASELINE = ["api.bybit.com", "api-demo.bybit.com", "api-testnet.bybit.com", "str
             "api.typesafe.ai", "api.alternative.me", "query1.finance.yahoo.com", "www.coindesk.com", "cointelegraph.com",
             "decrypt.co", "api.coingecko.com", "api.github.com", "fonts.googleapis.com", "fonts.gstatic.com",
             "registry.npmjs.org"]
+# The project's own hosts after the white-label: README now legitimately links the owner's site and GitHub org.
+BASELINE += ["buckleson.github.io", "github.com"]
 URL_HOST = re.compile(r"\b(?:https?|wss?)://([^/\s)\]>\"'`<]+)", re.I)
 
 
@@ -120,3 +122,11 @@ def test_host_helpers():
     assert hosts("see https://minara.cloud/x and http://user@Evil.COM:80/p") == {"minara.cloud", "evil.com"}
     assert in_baseline("stream-demo.bybit.com") and not in_baseline("evil.bybit.com.attacker")
     assert not in_baseline("www.bybit.com")
+
+
+def test_new_foreign_host_is_still_rejected():
+    assert not in_baseline("evil.example")
+    assert not in_baseline("buckleson.github.io.evil.example")
+    assert in_baseline("buckleson.github.io") and in_baseline("github.com")
+    new = hosts("see https://evil.example/x and https://github.com/buckleson") - hosts("")
+    assert {h for h in new if not in_baseline(h)} == {"evil.example"}
