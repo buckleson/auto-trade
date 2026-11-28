@@ -164,7 +164,7 @@ async function waitHealthy(b) {
     if (dead) return false;
     try {
       const h = await getJSON(`http://127.0.0.1:${b.port}/api/health`);
-      if (h && h.app === "calibrain-harness" && h.pid === b.child.pid) return true;
+      if (h && h.app === "auto-trade" && h.pid === b.child.pid) return true;
     } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 300));
   }

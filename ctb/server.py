@@ -137,7 +137,7 @@ def make_app(engine: Engine) -> web.Application:
     @routes.get("/api/health")
     async def health(_: web.Request) -> web.Response:
         """Liveness probe for the desktop app (also tells it this port is really ours)."""
-        return j({"ok": True, "app": "calibrain-harness", "pid": os.getpid()})
+        return j({"ok": True, "app": "auto-trade", "pid": os.getpid()})
 
     @routes.get("/api/overview")
     async def overview(_: web.Request) -> web.Response:
