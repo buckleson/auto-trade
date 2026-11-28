@@ -44,6 +44,14 @@ def _strip(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(text or ""))).strip()
 
 
+MAX_FEED_BYTES = 2 * 1024 * 1024
+_CTRL = re.compile(r"[\x00-\x1f]")
+
+
+def _clean(text: str, limit: int) -> str:
+    return _strip(_CTRL.sub(" ", text or ""))[:limit]
+
+
 def match_symbols(title: str, summary: str, symbols: list[str]) -> tuple[list[str], bool]:
     text = f" {title} {summary} ".lower()
     hits = []
@@ -104,11 +112,14 @@ class ContextFeed:
         for source, url in RSS_FEEDS.items():
             try:
                 xml = await self._get(url, as_json=False)
-                root = ET.fromstring(xml.encode("utf-8", "ignore"))
+                data = xml.encode("utf-8", "ignore")
+                if len(data) > MAX_FEED_BYTES or re.search(rb"<!(DOCTYPE|ENTITY)", data, re.IGNORECASE):
+                    raise ValueError("feed rejected: oversize or DTD")
+                root = ET.fromstring(data)
                 for item in root.iter("item"):
-                    title = _strip(item.findtext("title") or "")
+                    title = _clean(item.findtext("title"), 160)
                     link = (item.findtext("link") or "").strip()
-                    summary = _strip(item.findtext("description") or "")[:600]
+                    summary = _clean(item.findtext("description"), 400)
                     pub = item.findtext("pubDate")
                     try:
                         published = email.utils.parsedate_to_datetime(pub).astimezone(timezone.utc) if pub else None
