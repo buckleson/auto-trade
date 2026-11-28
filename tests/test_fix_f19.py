@@ -327,6 +327,7 @@ def _get(engine, path, params=None, headers=None):
 @pytest.mark.parametrize("limit,n", [
     (None, 100), ("", 100), ("-1", 1), ("0", 1), ("1", 1), ("5", 5), (" 7 ", 7), ("+3", 3), ("1000", 1000), ("1001", 1000),
     (str(10 ** 9), 1000), ("9" * 400, 1000), (INT64_OVERFLOW, 1000), ("-" + INT64_OVERFLOW, 1),
+    ("-" + "9" * 400, 1),
 ])
 def test_decisions_limit_clamped(tmp_path, limit, n):
     engine = _engine(tmp_path, seed=N_DECISIONS)
@@ -464,6 +465,15 @@ def test_run_outside_int64_is_not_500(tmp_path, path):
 
 
 @pytest.mark.parametrize("path", RUN_ENDPOINTS)
+def test_run_int64_overflow_is_400(tmp_path, path):
+    """R2-c: `run` is unbounded and bound into SQLite, so 2**63 is exactly a 400 (tightens the test above)."""
+    engine = _engine(tmp_path)
+    status, text = _get(engine, path, {"run": INT64_OVERFLOW})
+    assert status == 400, text
+    assert "error" in json.loads(text)
+
+
+@pytest.mark.parametrize("path", RUN_ENDPOINTS)
 def test_repeated_run_uses_first(tmp_path, path):
     engine = _engine(tmp_path)
     status, _ = _get(engine, path, [("run", "abc"), ("run", "1")])
@@ -507,10 +517,34 @@ def test_metrics_injection_shaped_strings_are_bound(tmp_path, params):
 @pytest.mark.parametrize("path", ["/api/validation", "/api/report"])
 @pytest.mark.parametrize("params", [{"model": "kairos' OR '1'='1"}, {"tf": "1m'; DROP TABLE decisions; --"}])
 def test_validation_report_injection_shaped_strings_are_bound(tmp_path, path, params):
+    """/api/report does not read `tf`, so the `tf` case only proves that endpoint does not fail; binding of `tf`
+    is covered by the /api/metrics and /api/validation cases."""
     engine = _engine(tmp_path, seed=10)
     status, text = _get(engine, path, params)
     assert status == 200, text
     assert engine_rows_intact(tmp_path, 10)
+
+
+@pytest.mark.parametrize("path", ["/api/metrics", "/api/report"])
+def test_metrics_and_report_with_unscored_decisions_are_200(tmp_path, path):
+    """R2-c: ok decisions whose request_bytes is NULL must not 500 (empty-subset mean)."""
+    engine = _engine(tmp_path, seed=10)
+    status, text = _get(engine, path)
+    assert status == 200, text
+
+
+def test_metrics_closed_trades_with_null_ev_r_are_200(tmp_path):
+    engine = _engine(tmp_path, seed=10)
+    with engine.db.lock:
+        engine.db.conn.execute(
+            "INSERT INTO trades (symbol, side, status, realized_pnl, risk_usd, closed_ts, ev_r) "
+            "VALUES ('BTCUSDT', 'long', 'closed', 1.0, 1.0, 1700000000.0, NULL)")
+        engine.db.conn.commit()
+    status, text = _get(engine, "/api/metrics")
+    assert status == 200, text
+    body = json.loads(text)
+    assert body["trading"]["closed"] == 1
+    assert body["trading"]["avg_predicted_ev_r"] is None
 
 
 # ---------------------------------------------------------------- Host / Origin guards still run first
