@@ -75,3 +75,53 @@ make a test pass. If a test looks wrong, say so in the report for Opus-plan.
 | `test_fix_f14.py` | `web-next/lib/safe-url.ts`, `web-next/components/Modals.tsx:236-237`, `web-next/lib/store.ts:59` |
 | `test_fix_f16.py` | `web-next/` (deleted `AGENTS` file) |
 | `test_fix_f18.py` | `README.md:164-169` (Privacy paragraph) |
+
+## G2b batch 2: new test files (Opus-test)
+
+New files: `tests/test_fix_f05.py`, `f06`, `f08`, `f10`, `f15` (F-19 tests are written separately). Same commands as
+above; the full suite still runs with plain `.venv-test/bin/python -m pytest -q`. All offline, fake keys, `tmp_path` only.
+
+### Failures expected on the current code (suspected source bug, not a test bug)
+
+- `test_fix_f08.py::test_index_built_ui_has_csp_and_base_headers` and
+  `test_fix_f08.py::test_head_index_gets_headers[built_ui]`: **expected to FAIL** (no `Content-Security-Policy`).
+  Suspected source: `ctb/server.py` `_harden` (`if resp.content_type == "text/html"`). `GET /` with a built UI returns
+  `web.FileResponse(NEXT_OUT / "index.html")`, and aiohttp 3.14 `FileResponse` only sets its Content-Type inside
+  `prepare()` (aiohttp `web_fileresponse.py` ~L384), which runs *after* the middleware returns. At middleware time
+  `resp.content_type` is the default `application/octet-stream`, so the real UI page never gets the CSP; only the
+  503 "UI not built" page does. Possible fix for Opus-plan: in `index`, pass `headers={"Content-Type": "text/html"}`
+  (or set the CSP for `FileResponse`s whose path ends in `.html`). The 503 and HEAD-503 variants should pass.
+
+### Skips (acceptable)
+
+- `test_fix_f10.py::test_real_backend_env_under_node` if `node` is not on PATH.
+- `test_fix_f15.py::test_same_dependency_names_as_base_and_within_old_ranges` and
+  `test_fix_f15.py::test_lock_changed_only_in_root_specs` if git or commit `b0fb33d` is unavailable.
+- In `test_fix_f05.py`, the POSIX-mode/symlink tests skip on Windows only.
+
+### Test file → source under test (batch 2)
+
+| Test file | Source |
+|---|---|
+| `test_fix_f05.py` | `ctb/config.py` `_init_home` (seed O_EXCL write), `save_env` (tmp unlink + O_EXCL 0600 + replace) |
+| `test_fix_f06.py` | `.env.example` `CTB_SYMBOLS` line and comment; `ctb/config.py` `Settings.symbols` default |
+| `test_fix_f08.py` | `ctb/server.py` `_CSP`, `_harden`, `security_headers`, `make_app` middleware list, `index` |
+| `test_fix_f10.py` | `desktop/src/main.js` `ENV_ALLOW`, `backendEnv`, `startBackend` spawn |
+| `test_fix_f15.py` | `web-next/package.json`, `web-next/package-lock.json` (`packages[""]`) |
+
+## F-19 (`tests/test_fix_f19.py`, written against f49c592)
+
+Expected failures on the current code (suspected source bugs, plan says "no 500"):
+- `test_settings_huge_json_integer_is_400_not_500[*]`: `parse_config` (`ctb/config.py:497-500`) catches only `TypeError/ValueError`; `float(10**400)` raises `OverflowError` -> 500.
+- `test_settings_max_positions_infinity_is_400_not_500[*]`: `ctb/server.py:405-408` `int(float('inf'))` raises `OverflowError` (not caught) -> 500.
+- `test_decision_out_of_int64_id_is_not_500[*]` and `test_run_outside_int64_is_not_500[*]`: `_int_s` has no int64 bound and `run` has no upper clamp; SQLite raises `OverflowError` binding `2**63` -> 500.
+
+Expected xfail (strict), outside F-19 scope: `test_settings_malformed_json_is_400_not_500` (`req.json()` decode error -> 500) and `test_settings_bad_probe_rate_rejected_before_anything_applied` (`probe_rate` parsed with bare `float()` after `setattr`/`save_env`, so a bad value gives 500 with settings already applied).
+
+Plan-vs-code choices the tests pin:
+- JSON integers `0`/`1` for `allow_short`/`exploration_mode` -> 400 (plan accepts only JSON bools and the strings `"true"/"false"/"1"/"0"`).
+- `limit=""` / `run=""` / `hours=""` -> default; whitespace-only (`"  "`, `"\t"`) -> 400 (unlike F-01, where whitespace means absent).
+- `run=-1` and `run=0` clamp to run 1 -> 200 (empty), not 400.
+- Repeated params: the first value wins (`limit=5&limit=abc` -> 5 rows).
+- `int()` accepts non-ASCII decimal digits (`"١٢"`, `"１２"`), `+3` and surrounding spaces; the unicode test accepts 200 (12 rows) or 400.
+- `max_positions` float `2.7` is still silently truncated to 2 (not tested; not in plan).
