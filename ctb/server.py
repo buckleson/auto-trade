@@ -93,9 +93,33 @@ async def same_origin_only(request: web.Request, handler):
     return await handler(request)
 
 
+_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; "
+        "base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+
+
+def _harden(resp: web.StreamResponse) -> None:
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    if resp.content_type == "text/html":
+        resp.headers["Content-Security-Policy"] = _CSP
+
+
+@web.middleware
+async def security_headers(request: web.Request, handler):
+    """Outermost, so 421/403/415 and 404s also get the headers."""
+    try:
+        resp = await handler(request)
+    except web.HTTPException as e:
+        _harden(e)
+        raise
+    _harden(resp)
+    return resp
+
+
 def make_app(engine: Engine) -> web.Application:
     s = engine.s
-    app = web.Application(middlewares=[dev_cors, same_origin_only])
+    app = web.Application(middlewares=[security_headers, dev_cors, same_origin_only])
     routes = web.RouteTableDef()
     open_sockets: set[web.WebSocketResponse] = set()
 
