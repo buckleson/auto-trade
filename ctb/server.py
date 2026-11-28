@@ -184,7 +184,10 @@ def make_app(engine: Engine) -> web.Application:
 
     def _int_s(raw: Any, name: str) -> int:
         try:
-            return int(str(raw).strip())
+            v = int(str(raw).strip())
+            if not -2**63 <= v < 2**63:
+                raise ValueError("out of range")
+            return v
         except ValueError:
             raise web.HTTPBadRequest(text=json.dumps({"error": f"{name} must be a whole number"}), content_type="application/json") from None
 
@@ -408,7 +411,7 @@ def make_app(engine: Engine) -> web.Application:
         if "max_positions" in body:
             try:
                 n = int(body["max_positions"])
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 return j({"error": "max_positions must be a whole number"}, 400)
             if not 1 <= n <= 50:
                 return j({"error": "max_positions must be between 1 and 50"}, 400)
@@ -421,9 +424,17 @@ def make_app(engine: Engine) -> web.Application:
                 if not isinstance(v, bool):
                     return j({"error": f"{k} must be true or false"}, 400)
                 body[k] = v
+        for k, ty in allowed.items():  # huge/non-finite numbers must be a 400, never an OverflowError 500
+            if ty is float and k in body and not isinstance(body[k], bool):
+                try:
+                    fv = float(body[k])
+                except (TypeError, ValueError, OverflowError):
+                    return j({"error": f"{k} must be a finite number"}, 400)
+                if not math.isfinite(fv):
+                    return j({"error": f"{k} must be a finite number"}, 400)
         try:  # same bounds as the CONFIG dialog
             changed = parse_config(s, {k: body[k] for k in allowed if k in body and k != "exploration_mode"})
-        except ValueError as exc:
+        except (ValueError, OverflowError) as exc:
             return j({"error": str(exc)}, 400)
         typed = {k: changed.get(k, getattr(s, k)) for k in allowed if k in body and k != "exploration_mode"}
         if "exploration_mode" in body:
