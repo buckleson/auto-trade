@@ -16,7 +16,7 @@ const nm = path.join(root, "node_modules");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const getJSON = async (url, tries = 4) => {
   for (let i = 0; i < tries; i++) {
-    const r = await fetch(url, { headers: { "User-Agent": "calibrain-harness-logo-script", Accept: "application/json" } });
+    const r = await fetch(url, { headers: { "User-Agent": "auto-trade-logo-script", Accept: "application/json" } });
     if (r.ok) return r.json();
     await sleep(r.status === 429 ? 20000 : 3000);
   }

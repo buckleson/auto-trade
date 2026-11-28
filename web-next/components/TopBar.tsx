@@ -21,12 +21,12 @@ export function useNow(ms = 1000) {
   return now;
 }
 
-/** The Calibrain Harness mark (same geometry as docs/brand): a flat-capped C and the one calibrated point that closes it. */
+/** The auto trade mark (same as public/auto-trade-mark.svg): two upward-leaning bars. */
 function BrandMark() {
   return (
     <svg className="brand-svg" viewBox="0 0 64 64" width="24" height="24" aria-hidden="true">
-      <path d="M 46.849 17.151 A 21 21 0 1 0 46.849 46.849" fill="none" stroke="#FFFFFF" strokeWidth="8" strokeLinecap="butt" />
-      <rect x="49" y="28" width="8" height="8" fill="#FF8A1F" />
+      <path d="M16 46 L24 46 L28 22 L20 22 Z" fill="#ff8a1f" />
+      <path d="M34 46 L42 46 L46 22 L38 22 Z" fill="#ff8a1f" />
     </svg>
   );
 }
@@ -79,9 +79,9 @@ export function AppHeader() {
 
   return (
     <header className="app-header">
-      <div className="brand" title="Calibrain Harness: forward-testing harness for classification models">
+      <div className="brand" title="auto trade: forward-testing harness for classification models">
         <BrandMark />
-        <span className="brand-name">Calibrain <i>Harness</i></span>
+        <span className="brand-name">auto <i>trade</i></span>
         <span className="brand-tag">beta</span>
       </div>
       <form className="cmd" autoComplete="off" onSubmit={onSubmit} role="search">
