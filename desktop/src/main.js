@@ -107,11 +107,14 @@ function onOutput(buf) {
   if (logTail.length > 40) logTail = logTail.slice(-40);
 }
 
-// Never let a key the user exported in a shell override the app's own .env.
+// Allowlist (case-insensitive, anchored): the backend only gets what it needs to run, so shell-exported
+// secrets and CTB_/BYBIT_/KAIROS_/TYPESAFE_ overrides never reach it. Proxy vars are unused (trust_env=False).
+const ENV_ALLOW = /^(PATH|PATHEXT|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|TMPDIR|SYSTEMROOT|WINDIR|COMSPEC|SYSTEMDRIVE|LANG|LANGUAGE|TZ|LC_.*|SSL_CERT_FILE|SSL_CERT_DIR)$/i;
+
 function backendEnv(p, ui) {
   const env = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (!/^(CTB_|BYBIT_|KAIROS_|TYPESAFE_|PYTHON)/.test(k)) env[k] = v;
+    if (ENV_ALLOW.test(k)) env[k] = v;
   }
   return { ...env, CTB_HOME: HOME, CTB_HOST: "127.0.0.1", CTB_PORT: String(p), CTB_UI_DIR: ui, CTB_SUPERVISED: "1",
            PYTHONUNBUFFERED: "1", PYTHONIOENCODING: "utf-8", PYTHONDONTWRITEBYTECODE: "1" };
