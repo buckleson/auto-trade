@@ -11,7 +11,7 @@ Some tests call `git show/diff 34be114` and `git ls-files`, and skip if git or t
 ## Commands
 
 ```bash
-cd /home/vijay_buckleson_com/auto-trade/calibrain-harness
+cd <repo root>
 python3 --version                                   # record it in the report (HANDOFF expects 3.12)
 rm -rf .venv-test && uv venv --python 3.12 --seed .venv-test   # if uv cannot find 3.12: /usr/bin/python3 --version must show 3.12.x, then /usr/bin/python3 -m venv .venv-test
 .venv-test/bin/python -c 'import sys; assert sys.version_info[:2]==(3,12), sys.version'   # hard gate: on failure stop and report; never run the suite on another minor version
@@ -166,8 +166,7 @@ skips only if a `package-lock.json` is missing.
 `test_branding.py` pins:
 - Repo walk = `git ls-files` (tracked files only) when git and `.git` exist, else `os.walk` skipping `.git`,
   `.venv-test`, `.venv`, `.claude`, `node_modules`, `__pycache__`, build output. Old-brand matches are allowed only in
-  `LICENSE`, `docs/auto-trade/**`, `web-next/public/**`, lockfiles (`*-lock.json`, `yarn.lock`, ...), the test file
-  itself, and exactly one README line starting `auto trade is derived from calibrain-harness` and containing `MIT`.
+  `LICENSE`, `web-next/public/**`, lockfiles (`*-lock.json`, `yarn.lock`, ...) and the test file itself.
   An untracked file containing the old brand fails only in the os.walk fallback.
 - LICENSE sha256 `625e098a...397e` (= `git show 34be114:LICENSE`).
 - `/api/health` `app` in `ctb/server.py` == the single `h.app === "..."` in `desktop/src/main.js` == `auto-trade`.

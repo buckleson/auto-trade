@@ -1,7 +1,6 @@
 {
   "name": "auto-trade",
   "productName": "auto trade",
-    "copyright": "Copyright © 2026 buckleson",
   "version": "0.2.0",
   "description": "auto trade: a crypto perp trading research terminal (Bybit Demo / Testnet only)",
   "author": "buckleson",
@@ -26,6 +25,7 @@
     "appId": "dev.autotrade.app",
     "productName": "auto trade",
     "artifactName": "auto-trade-${os}-${arch}.${ext}",
+    "copyright": "Copyright © 2026 buckleson",
     "directories": {
       "output": "dist",
       "buildResources": "build"
