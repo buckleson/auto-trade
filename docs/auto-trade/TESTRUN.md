@@ -128,3 +128,28 @@ Plan-vs-code choices the tests pin:
 - Repeated params: the first value wins (`limit=5&limit=abc` -> 5 rows).
 - `int()` accepts non-ASCII decimal digits (`"١٢"`, `"１２"`), `+3` and surrounding spaces; the unicode test accepts 200 (12 rows) or 400.
 - `max_positions` float `2.7` is still silently truncated to 2 (not tested; not in plan).
+
+## G1-5 + F-17 (`tests/test_ci_config.py`, written against 6591d06)
+
+Static, offline, stdlib-only line scan of `.github/workflows/*.yml` (no PyYAML, no network, no git). Same commands as
+above; it runs in the plain `.venv-test/bin/python -m pytest -q`. Source under test: `.github/workflows/ci.yml`,
+`.github/workflows/desktop.yml` (and the absence of `site.yml`).
+
+Expected on the current code: **all pass, no skips, no xfails.** The negative self-tests feed mutated synthetic
+snippets (and mutated copies of the real files) to the same checker functions and must pass too; a failure there means
+the checker stopped catching a reintroduced `@v4`, `pull_request_target`, uppercase SHA, `write-all` or second write job.
+The SHAs are not checked against GitHub here; at 6591d06 all six pins were resolved by hand with `gh api` and match the
+`# vX.Y.Z` tag commits.
+
+Plan-vs-code choices the tests pin (raise to Opus-plan if one looks wrong):
+- The version comment must be exactly `# vX.Y.Z` (three parts); `# v4` fails.
+- A `push` trigger with no `branches`/`branches-ignore` filter fails (a bare `push` also fires on tag pushes).
+- The injection check flags `${{ github.head_ref }}` in a `run:` value as well as `${{ github.event...}}`; the same
+  expressions in `env:` are allowed.
+- `ci.yml` must have exactly `branches: [master]` on both triggers, `contents: read` on every job, and
+  `concurrency.cancel-in-progress: true`; extra jobs beyond `python`/`web` are allowed.
+- `desktop.yml` must trigger only on `workflow_dispatch`, and `release` keeps its `if: startsWith(github.ref, 'refs/tags/v')`.
+- The same action at the same version comment must use one SHA across all workflows.
+
+In GitHub CI (`actions/checkout`, depth 1), the git-based tests in other files (commits `34be114`, `b0fb33d`) skip as
+documented above; `node`-based tests run because `web` is a separate job, so in `python` they skip unless node is preinstalled.
