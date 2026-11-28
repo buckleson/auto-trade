@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import os
 import sys
 import time
@@ -177,10 +178,35 @@ def make_app(engine: Engine) -> web.Application:
             "news": [n for n in engine.store.context.get("news", []) if sym in n["symbols"] or n["market_wide"]][:20],
         })
 
+    def _int_s(raw: Any, name: str) -> int:
+        try:
+            return int(str(raw).strip())
+        except ValueError:
+            raise web.HTTPBadRequest(text=json.dumps({"error": f"{name} must be a whole number"}), content_type="application/json") from None
+
+    def _int_q(req: web.Request, name: str, default: int | None, lo: int, hi: int | None) -> int | None:
+        raw = req.query.get(name)
+        if raw is None or raw == "":
+            return default
+        v = max(lo, _int_s(raw, name))
+        return v if hi is None else min(v, hi)
+
+    def _hours_q(req: web.Request) -> float | None:
+        raw = req.query.get("hours")
+        if raw is None or raw == "":
+            return None
+        try:
+            v = float(raw)
+        except ValueError:
+            v = float("nan")
+        if not math.isfinite(v) or v <= 0:
+            raise web.HTTPBadRequest(text=json.dumps({"error": "hours must be a positive number"}), content_type="application/json")
+        return min(v, 24 * 365)
+
     @routes.get("/api/decisions")
     async def decisions(req: web.Request) -> web.Response:
         sym = req.query.get("symbol")
-        limit = min(int(req.query.get("limit", 100)), 1000)
+        limit = _int_q(req, "limit", 100, 1, 1000)
         where = "probe IS NULL" + (" AND symbol=?" if sym else "")
         rows = engine.db.query(f"SELECT id, ts, symbol, action, decision_json, latency_ms, error_kind, error_msg, issues_json, parsed_json, "
                                f"price, sl_bp, tp_bp, horizon_min, label_json, probe, qset_version FROM decisions WHERE {where} ORDER BY id DESC LIMIT ?",
@@ -189,7 +215,7 @@ def make_app(engine: Engine) -> web.Application:
 
     @routes.get("/api/decision/{id}")
     async def decision(req: web.Request) -> web.Response:
-        r = engine.db.one("SELECT * FROM decisions WHERE id=?", (int(req.match_info["id"]),))
+        r = engine.db.one("SELECT * FROM decisions WHERE id=?", (_int_s(req.match_info["id"], "id"),))
         if not r:
             return j({"error": "not found"}, 404)
         probes = engine.db.query("SELECT id, probe, parsed_json, error_kind FROM decisions WHERE probe_of=?", (r["id"],))
@@ -198,9 +224,9 @@ def make_app(engine: Engine) -> web.Application:
 
     @routes.get("/api/trades")
     async def trades(req: web.Request) -> web.Response:
-        run = req.query.get("run")
-        if run:
-            return j(engine.db.query("SELECT * FROM trades WHERE run_id=? ORDER BY id DESC LIMIT 1000", (int(run),)))
+        run = _int_q(req, "run", None, 1, None)
+        if run is not None:
+            return j(engine.db.query("SELECT * FROM trades WHERE run_id=? ORDER BY id DESC LIMIT 1000", (run,)))
         return j(engine.db.query("SELECT * FROM trades ORDER BY id DESC LIMIT 1000"))
 
     def run_summary(m: dict[str, Any]) -> dict[str, Any]:
@@ -255,12 +281,12 @@ def make_app(engine: Engine) -> web.Application:
     @routes.get("/api/metrics")
     async def metrics(req: web.Request) -> web.Response:
         sym = req.query.get("symbol") or None
-        hours = req.query.get("hours")
+        hours = _hours_q(req)
         tf = req.query.get("tf") or None
         qset = req.query.get("qset") or None
-        run = int(req.query["run"]) if req.query.get("run") else None
+        run = _int_q(req, "run", None, 1, None)
         model = req.query.get("model") or None
-        since = time.time() - float(hours) * 3600 if hours else None
+        since = time.time() - hours * 3600 if hours else None
         m = await asyncio.to_thread(metrics_mod.compute, engine.db, symbol=sym, since_ts=since, decision_tf=tf, qset=qset, run_id=run, model=model)
         m["calibration_weights"] = {"weights": engine.calibrator.weights, "fitted_at": engine.calibrator.fitted_at,
                                     "report": engine.calibrator.report}
@@ -271,7 +297,7 @@ def make_app(engine: Engine) -> web.Application:
     async def validation(req: web.Request) -> web.Response:
         """Per-symbol skill with intervals, time-of-day / session / regime / event splits, drift,
         walk-forward, edge vs cost and execution quality (independent windows only)."""
-        run = int(req.query["run"]) if req.query.get("run") else None
+        run = _int_q(req, "run", None, 1, None)
         model = req.query.get("model") or (None if run else s.model_provider)
         tf = req.query.get("tf") or (None if run else s.decision_tf)
         v = await asyncio.to_thread(validation_mod.compute, engine.db, run_id=run, model=model, decision_tf=tf)
@@ -296,7 +322,7 @@ def make_app(engine: Engine) -> web.Application:
 
     @routes.get("/api/report")
     async def report(req: web.Request) -> web.Response:
-        run = int(req.query["run"]) if req.query.get("run") else None
+        run = _int_q(req, "run", None, 1, None)
         m = await asyncio.to_thread(metrics_mod.compute, engine.db, model=req.query.get("model") or None, run_id=run)
         m["validation"] = await asyncio.to_thread(validation_mod.compute, engine.db, run_id=run, model=req.query.get("model") or None)
         md = report_mod.render(m, s.public_view())
@@ -373,6 +399,8 @@ def make_app(engine: Engine) -> web.Application:
         body = await req.json()
         allowed = {"min_edge_r": float, "min_setup_quality": float, "risk_per_trade_pct": float, "allow_short": bool, "max_positions": int,
                    "exploration_mode": bool, "explore_min_lean_r": float, "explore_risk_pct": float}
+        if not isinstance(body, dict):
+            return j({"error": "body must be an object"}, 400)
         if "max_positions" in body:
             try:
                 n = int(body["max_positions"])
@@ -381,13 +409,23 @@ def make_app(engine: Engine) -> web.Application:
             if not 1 <= n <= 50:
                 return j({"error": "max_positions must be between 1 and 50"}, 400)
             body["max_positions"] = n
+        for k in ("allow_short", "exploration_mode"):  # strict, fail closed: never coerce an unknown value to True
+            if k in body:
+                v = body[k]
+                if isinstance(v, str):
+                    v = {"true": True, "1": True, "false": False, "0": False}.get(v.strip().lower())
+                if not isinstance(v, bool):
+                    return j({"error": f"{k} must be true or false"}, 400)
+                body[k] = v
         try:  # same bounds as the CONFIG dialog
-            parse_config(s, {k: body[k] for k in allowed if k in body and k != "exploration_mode"})
+            changed = parse_config(s, {k: body[k] for k in allowed if k in body and k != "exploration_mode"})
         except ValueError as exc:
             return j({"error": str(exc)}, 400)
-        for k, typ in allowed.items():
-            if k in body:
-                setattr(s, k, typ(body[k]))
+        typed = {k: changed.get(k, getattr(s, k)) for k in allowed if k in body and k != "exploration_mode"}
+        if "exploration_mode" in body:
+            typed["exploration_mode"] = body["exploration_mode"]
+        for k, v in typed.items():
+            setattr(s, k, v)
         # everything changed here survives restarts (open positions untouched)
         save_env({**config_env({k: getattr(s, k) for k in allowed if k in body and k != "exploration_mode"}),
                   **({"CTB_EXPLORATION": "1" if s.exploration_mode else "0"} if "exploration_mode" in body else {})})
