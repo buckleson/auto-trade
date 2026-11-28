@@ -145,7 +145,8 @@ class SystemOneClient:
         while True:
             attempt += 1
             try:
-                async with self.session.post(self.url, data=payload, headers=headers, timeout=self.timeout) as r:
+                async with self.session.post(self.url, data=payload, headers=headers, timeout=self.timeout,
+                                             allow_redirects=False) as r:
                     text = await r.text()
                     try:
                         data = json.loads(text) if text else {}

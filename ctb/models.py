@@ -10,6 +10,38 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
+
+ALLOWED_MODEL_HOSTS = frozenset({"minara.cloud", "api.typesafe.ai"})
+
+
+def check_base_url(url: str) -> str:
+    """Return the normalised origin https://<host> or raise ValueError. Exact-host allowlist, no suffix match."""
+    bad = ValueError("model base URL must be an https:// origin on an allowed host, without path, port or credentials")
+    if not isinstance(url, str):
+        raise bad
+    try:
+        p = urlsplit(url.strip())
+        port = p.port
+        host = (p.hostname or "").lower().rstrip(".")
+    except ValueError:
+        raise bad from None
+    if (p.scheme != "https" or p.username is not None or p.password is not None or "@" in p.netloc
+            or port not in (None, 443) or p.path not in ("", "/") or p.query or p.fragment
+            or not host.isascii() or host not in ALLOWED_MODEL_HOSTS):
+        raise bad
+    return f"https://{host}"
+
+
+def _env_base_url(var: str, default: str) -> str:
+    raw = os.environ.get(var, "").strip()
+    if not raw:
+        return default
+    try:
+        return check_base_url(raw)
+    except ValueError:
+        print(f"warning: {var} is not an allowed model URL; using the default")
+        return default
 
 
 @dataclass(frozen=True)
@@ -35,8 +67,9 @@ class ModelSpec:
 
     @property
     def base_url(self) -> str:
-        raw = os.environ.get(self.base_url_env, "") if self.base_url_env else ""
-        return (raw.strip() or self.default_base_url).rstrip("/")
+        if not self.base_url_env:
+            return self.default_base_url.rstrip("/")
+        return _env_base_url(self.base_url_env, self.default_base_url.rstrip("/"))
 
     @property
     def model(self) -> str:

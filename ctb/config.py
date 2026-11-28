@@ -10,6 +10,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .models import _env_base_url
+
 ROOT = Path(__file__).resolve().parents[1]  # source tree (or the bundled app's resources)
 # Where mutable state lives: .env (keys + settings), data/ctb.db, KILL. Defaults to the source tree so
 # `python -m ctb.server` works as before; the desktop app points CTB_HOME at a per-user app-data dir.
@@ -150,7 +152,7 @@ class Settings:
     # --- kairos ---
     # which classification model makes the decisions: "kairos" or "jev" (see ctb/models.py)
     model_provider: str = os.environ.get("CTB_MODEL_PROVIDER", "kairos").strip().lower()
-    kairos_base_url: str = os.environ.get("KAIROS_BASE_URL", "https://minara.cloud").rstrip("/")
+    kairos_base_url: str = _env_base_url("KAIROS_BASE_URL", "https://minara.cloud")
     kairos_model: str = "DMIND/Kairos"
     kairos_timeout_s: float = _f("CTB_KAIROS_TIMEOUT_S", 120)
     kairos_max_requests_per_hour: int = _i("CTB_KAIROS_MAX_RPH", 120)

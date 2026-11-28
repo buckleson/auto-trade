@@ -33,7 +33,7 @@ from .market.bybit_public import BybitPublicFeed
 from .market.context import ContextFeed
 from .market.store import MarketStore
 from .market.testnet_ws import TestnetTickerStream
-from .models import get as get_model
+from .models import check_base_url, get as get_model
 from .policy import decide, risk_pct_for
 
 log = logging.getLogger("ctb.engine")
@@ -169,9 +169,7 @@ class Engine:
     async def set_kairos_key(self, api_key: str, base_url: str | None = None) -> dict[str, Any]:
         updates = {"KAIROS_API_KEY": api_key}
         if base_url:
-            base_url = base_url.strip().rstrip("/")
-            if not base_url.startswith("https://"):
-                raise ValueError("KAIROS_BASE_URL must be an https:// origin without /v1")
+            base_url = check_base_url(base_url)
             updates["KAIROS_BASE_URL"] = base_url
         save_env(updates)
         if base_url:
