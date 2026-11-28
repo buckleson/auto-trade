@@ -161,6 +161,12 @@ socket from that one address; there is no separate Node process to run.
   Choose the model with `CTB_MODEL_PROVIDER=kairos|jev` or MODEL in the terminal. Bybit testnet keys come from
   [testnet.bybit.com → API management](https://testnet.bybit.com/app/user/api-management) with
   Contract → Orders + Positions and **no withdrawal permission**.
+- **Privacy.** On every decision the active model provider (Kairos at `minara.cloud`, or Jev at
+  `api.typesafe.ai`) receives the market state for the symbol (prices, indicators, order flow, derivatives and
+  cross-market data), up to 3 recent headlines (source, age, title), and, if the bot holds a position in that
+  symbol, its side, entry price, unrealized PnL and minutes open (and until the time stop). Kairos also receives
+  news text (title and the first 400 characters of the summary) for news_return forecasts. API keys, account
+  balances and account ids are not sent.
 - **Observe-only first.** The bot starts without placing orders. Decisions are made and scored;
   switch on **AUTO-TRADE** in the command bar to trade on the demo/testnet venue.
 - **Kill switch.** The KILL button, or `touch KILL` in the project folder: closes bot positions,
