@@ -167,6 +167,7 @@ class Engine:
         return {"ok": True, "equity": wallet.get("equity"), "venue": venue, "active": True}
 
     async def set_kairos_key(self, api_key: str, base_url: str | None = None) -> dict[str, Any]:
+        base_url = (base_url or "").strip() or None
         updates = {"KAIROS_API_KEY": api_key}
         if base_url:
             base_url = check_base_url(base_url)

@@ -534,8 +534,13 @@ def make_app(engine: Engine) -> web.Application:
         key = str(body.get("api_key", "")).strip()
         if not key:
             return j({"error": "API key is required"}, 400)
+        raw = body.get("base_url")
+        if raw is None or raw is False or (isinstance(raw, str) and not raw.strip()):
+            raw = None
+        elif not isinstance(raw, str):
+            return j({"error": "base_url must be a string"}, 400)
         try:
-            return j(await engine.set_kairos_key(key, body.get("base_url") or None))
+            return j(await engine.set_kairos_key(key, raw))
         except ValueError as exc:
             return j({"error": str(exc)}, 400)
 
