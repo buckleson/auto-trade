@@ -13,7 +13,8 @@ Some tests call `git show/diff 34be114` and `git ls-files`, and skip if git or t
 ```bash
 cd /home/vijay_buckleson_com/auto-trade/calibrain-harness
 python3 --version                                   # record it in the report (HANDOFF expects 3.12)
-uv venv --seed .venv-test                           # if uv picked a non-3.12 interpreter, note it in the report
+rm -rf .venv-test && uv venv --python 3.12 --seed .venv-test   # if uv cannot find 3.12: /usr/bin/python3 --version must show 3.12.x, then /usr/bin/python3 -m venv .venv-test
+.venv-test/bin/python -c 'import sys; assert sys.version_info[:2]==(3,12), sys.version'   # hard gate: on failure stop and report; never run the suite on another minor version
 uv pip install --python .venv-test/bin/python -r requirements.txt   # default index only: no --index-url/--extra-index-url
 .venv-test/bin/python -m pytest -q
 echo "exit code: $?"
@@ -57,7 +58,7 @@ Post a report with these parts, one block per failing test:
 command:    .venv-test/bin/python -m pytest -q
 exit code:  1
 summary:    <the final pytest summary line>
-python:     <python3 --version / .venv-test/bin/python --version>
+python:     <.venv-test/bin/python --version>  (must be 3.12.x)
 
 FAILED tests/test_fix_f03.py::test_exactly_2_mib_is_parsed
   assertion: <the assert line and the E-lines pytest printed, e.g. "assert [] == ['Bitcoin padded']">

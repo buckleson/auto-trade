@@ -51,7 +51,7 @@ def test_no_tracked_agent_instruction_files_under_web_next():
 
 
 def test_nothing_references_the_removed_file():
-    """Plan acceptance: rg -n AGENTS.md -g '!docs/auto-trade/**' -> 0 (tracked files)."""
+    """Plan acceptance: rg for the removed file name outside docs/auto-trade/ -> 0 (tracked files)."""
     files = _git_ls(".")
     if files is None:
         pytest.skip("git not available")

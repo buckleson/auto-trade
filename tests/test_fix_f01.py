@@ -290,7 +290,7 @@ def test_api_accepts_good_base_url_normalises_and_saves(tmp_path, monkeypatch, k
     assert "kkkkkkkk1234" not in ktext
 
 
-@pytest.mark.parametrize("empty", ["", None, "   ", False])
+@pytest.mark.parametrize("empty", ["", None, "   ", False, "\t\n", "   "])
 def test_api_empty_base_url_keeps_current(tmp_path, monkeypatch, keys_env, empty):
     """Plan: "", "   ", None via API -> treated as no base_url (keeps current), not crash."""
     env_file, calls = keys_env
@@ -307,6 +307,22 @@ def test_api_empty_base_url_keeps_current(tmp_path, monkeypatch, keys_env, empty
     assert "KAIROS_BASE_URL" not in env_file.read_text(encoding="utf-8")
     assert engine.s.kairos_base_url == "https://minara.cloud"
     assert seen == ["kairos"]
+
+
+@pytest.mark.parametrize("bad", [0, [], {}, 123])
+def test_api_non_string_base_url_rejected(tmp_path, monkeypatch, keys_env, bad):
+    env_file, calls = keys_env
+    engine = _engine(tmp_path)
+    _stub_test_model(monkeypatch, engine)
+    before = env_file.read_text(encoding="utf-8") if env_file.exists() else None
+
+    async def go(client):
+        r = await client.post("/api/keys/kairos", json={"api_key": "kkkkkkkk1234", "base_url": bad})
+        return r.status
+
+    assert _run(engine, go) == 400
+    assert calls == []
+    assert (env_file.read_text(encoding="utf-8") if env_file.exists() else None) == before
 
 
 def test_api_missing_base_url_field_keeps_current(tmp_path, monkeypatch, keys_env):

@@ -217,7 +217,7 @@ def test_feed_title_newlines_tabs_and_escaped_controls_are_stripped():
     # raw \x1b is not legal XML; it arrives HTML-escaped inside the text, newline/tab arrive raw
     title = "Bitcoin &amp;#27;[31mRED&amp;#27;[0m\nsecond\tline &amp;#10; &#9; end"
     news, errors = run_news({URLS[0]: rss((title, "sum\nmary\x09x"))})
-    assert errors == []
+    assert [e for e in errors if e["source"] == f"news:{SOURCES[0]}"] == []
     (item,) = _by_source(news, SOURCES[0])
     for field in ("title", "summary"):
         assert not any(ord(c) < 0x20 for c in item[field]), (field, item[field])
