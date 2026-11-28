@@ -1,9 +1,9 @@
 {
-  "name": "calibrain-harness",
-  "productName": "Calibrain Harness",
+  "name": "auto-trade",
+  "productName": "auto trade",
   "version": "0.2.0",
-  "description": "Calibrain Harness: a crypto perp trading research terminal (Bybit Demo / Testnet only)",
-  "author": "Calibrain Harness",
+  "description": "auto trade: a crypto perp trading research terminal (Bybit Demo / Testnet only)",
+  "author": "auto trade",
   "license": "SEE LICENSE IN ../LICENSE",
   "private": true,
   "main": "src/main.js",
@@ -22,9 +22,9 @@
     "electron-builder": "26.18.0"
   },
   "build": {
-    "appId": "dev.calibrain.harness",
-    "productName": "Calibrain Harness",
-    "artifactName": "Calibrain-Harness-${os}-${arch}.${ext}",
+    "appId": "dev.autotrade.app",
+    "productName": "auto trade",
+    "artifactName": "auto-trade-${os}-${arch}.${ext}",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -64,7 +64,7 @@
       "minimumSystemVersion": "11.0"
     },
     "dmg": {
-      "title": "Calibrain Harness ${version}",
+      "title": "auto trade ${version}",
       "backgroundColor": "#0a0a0a"
     },
     "win": {
@@ -83,7 +83,7 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Calibrain Harness",
+      "shortcutName": "auto trade",
       "deleteAppDataOnUninstall": false
     },
     "linux": {
