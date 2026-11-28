@@ -182,21 +182,25 @@ def make_app(engine: Engine) -> web.Application:
             "news": [n for n in engine.store.context.get("news", []) if sym in n["symbols"] or n["market_wide"]][:20],
         })
 
-    def _int_s(raw: Any, name: str) -> int:
+    def _parse_int(raw: Any, name: str) -> int:
         try:
-            v = int(str(raw).strip())
-            if not -2**63 <= v < 2**63:
-                raise ValueError("out of range")
-            return v
+            return int(str(raw).strip())
         except ValueError:
             raise web.HTTPBadRequest(text=json.dumps({"error": f"{name} must be a whole number"}), content_type="application/json") from None
+
+    def _int_s(raw: Any, name: str) -> int:
+        v = _parse_int(raw, name)
+        if not -2**63 <= v < 2**63:
+            raise web.HTTPBadRequest(text=json.dumps({"error": f"{name} must be a whole number"}), content_type="application/json")
+        return v
 
     def _int_q(req: web.Request, name: str, default: int | None, lo: int, hi: int | None) -> int | None:
         raw = req.query.get(name)
         if raw is None or raw == "":
             return default
-        v = max(lo, _int_s(raw, name))
-        return v if hi is None else min(v, hi)
+        if hi is None:
+            return max(lo, _int_s(raw, name))
+        return min(max(lo, _parse_int(raw, name)), hi)
 
     def _hours_q(req: web.Request) -> float | None:
         raw = req.query.get("hours")
