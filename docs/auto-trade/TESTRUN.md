@@ -41,14 +41,9 @@ Do not run `scripts/kairos_smoke.py`, `scripts/testnet_smoke.py`, desktop builds
   Report every skip with its reason (`-rs`).
 - There must be no `error` entries. An error is a collection or fixture failure, which is different from a failure.
 
-## Failures expected on the current code (plan vs code deviations)
+## Failures expected on the current code
 
-- `test_fix_f01.py::test_api_empty_base_url_keeps_current["   "]`: the plan (FIXES.md F-01) says a whitespace-only
-  `base_url` sent to the API is treated as "no base_url". The code sends `"   "` to `check_base_url` and returns 400.
-  The suspected source is `ctb/engine.py:171` (`if base_url:`), or `ctb/server.py:538`
-  (`body.get("base_url") or None` does not strip).
-
-Report it like any other failure. Opus-plan decides whether it becomes a fix task or a plan amendment.
+None. The only expected non-pass is the single xfail above. The earlier whitespace-`base_url` deviation was fixed in R1-a.
 
 ## How to report a failure
 

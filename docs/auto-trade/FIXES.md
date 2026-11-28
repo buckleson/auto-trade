@@ -181,7 +181,7 @@ Every task: Role **Sonnet-dev** (F-07 is a read-only review by Sonnet-dev), test
 | Batch | Tasks (parallel) | Files touched |
 |---|---|---|
 | **1** | F-01, F-02, F-03, F-04, F-07, F-09, F-14, F-16, F-18 (F-17 rides with G1-3) | models.py, engine.py, config.py, kairos/client.py · server.py, .env.example · market/context.py · requirements.txt · audit/A-ctb-addendum.md · desktop/src/main.js · web-next/lib/safe-url.ts, Modals.tsx, store.ts · web-next/AGENTS.md · README.md |
-| **2** | F-05, F-06, F-08, F-10, F-12 (owner gives the PyInstaller version), F-15 | config.py · .env.example · server.py · desktop/src/main.js · desktop/scripts/build-backend.mjs · web-next/package.json + lock |
+| **2** | F-05, F-06, F-08 → F-19 (serial, same agent), F-10, F-12 (owner gives the PyInstaller version), F-15, R1-f | config.py · .env.example · server.py · requirements.txt · desktop/src/main.js · desktop/scripts/build-backend.mjs · web-next/package.json + lock |
 | **3** | F-11, F-13 (merge only after the owner's macOS build check), any F-xx from F-07 | desktop/src/main.js · desktop/build/entitlements.mac.plist |
 
 G3 tasks also touch server.py, main.js, the web-next package files and README. Finish G2b batches 1-2 before G3 starts, or rebase G3 onto them. F-13 may trail into G3 because no G3 task touches the plist.
@@ -199,3 +199,58 @@ G3 tasks also touch server.py, main.js, the web-next package files and README. F
 | F-12 | wheels may be unavailable for a pinned version on an OS | one `workflow_dispatch` desktop run after G1-6 |
 | F-13 | **macOS backend may crash** without W+X memory | owner ad-hoc macOS build; revert + ACCEPTED.md if broken |
 | F-15 | `npm ci` fails on a lock/package mismatch | Haiku `npm ci` + `git diff --exit-code` lock |
+
+---
+
+## Batch-1 fix round 1
+
+Haiku run (ee79cc2, on CPython 3.15.1 by mistake): 3 failed, 319 passed, 1 xfailed (f09, expected). Verdicts below come from reading the code and re-running each failing test. R1-a..R1-e are file-disjoint and can run in parallel. Haiku then re-runs the full suite on 3.12 (R1-e).
+
+| Failure | Wrong side | Why |
+|---|---|---|
+| f01 `test_api_empty_base_url_keeps_current["   "]` | **SOURCE** | `server.py:538` passes `body.get("base_url") or None`, and `"   "` is truthy, so it reaches `check_base_url`, which strips it to `""` and raises (400). F-01 says whitespace-only means "absent": the key is saved, the URL is not saved, and the request is not rejected. |
+| f03 `test_feed_title_newlines_tabs_and_escaped_controls_are_stripped` | **TEST** | Only `URLS[0]` gets a body. `run_news` serves `""` for the other two feeds, `ET.fromstring(b"")` raises "no element found", and `news()` records `news:Cointelegraph` and `news:Decrypt` errors, so `errors == []` fails. Source is correct: checked `_clean` directly. `&#27;`/`&#127;` are dropped by `html.unescape`, `\n`/`\t`/`&#10;`/U+2028 collapse to spaces, and the output has no char < 0x20. |
+| f16 `test_nothing_references_the_removed_file` | **TEST** | The only tracked hit outside `docs/auto-trade/` is the test's own docstring (`tests/test_fix_f16.py:54`), which also breaks the plan's `rg` acceptance. |
+
+### R1-a: whitespace-only Kairos base_url = absent (source)
+- **Files:** `ctb/server.py:538`, `ctb/engine.py:169-173`.
+- **Change:** in `keys_kairos`, compute `raw = body.get("base_url")`. If `raw is None or raw is False or (isinstance(raw, str) and not raw.strip())`, set `base_url = None` (absent). If `raw` is any other non-str value, return 400 `"base_url must be a string"` before saving anything. Otherwise `base_url = raw` (and `check_base_url` strips it). Then call `engine.set_kairos_key(key, base_url)`. As defence in depth, the first line of `set_kairos_key` is `base_url = (base_url or "").strip() or None`. Do not change `check_base_url`: it must still raise on `""`.
+- **Acceptance:** all 4 cases of `test_api_empty_base_url_keeps_current` pass (`""`, `None`, `"   "`, `False`), and so do `"\t\n"` and `"   "` (R1-b). In each case the status is 200, `save_env` gets only `KAIROS_API_KEY`, and `kairos_base_url` is unchanged. A bad URL, and `0`/`123`/`[]`/`{}`, get 400 with `.env` unchanged. All other f01 tests stay green.
+
+### R1-b: f01 test additions (test)
+- **Files:** `tests/test_fix_f01.py:293`.
+- **Change:** extend the parametrize to `["", None, "   ", False, "\t\n", "   "]`. Add `test_api_non_string_base_url_rejected` parametrized over `[0, [], {}, 123]`. Each case asserts 400, `calls == []` and `.env` unchanged.
+- **Acceptance:** the new cases pass on top of R1-a.
+
+### R1-c: f03 test isolates the feed under test (test)
+- **Files:** `tests/test_fix_f03.py:219-220`.
+- **Change:** replace `assert errors == []` with `assert [e for e in errors if e["source"] == f"news:{SOURCES[0]}"] == []`. Keep every other assertion. Check the other tests in the file that assert `errors == []` with fewer than 3 bodies and apply the same filter (currently only `test_three_real_feed_shapes_parse`, which supplies all 3, so no change there).
+- **Acceptance:** the test passes with no source change, and it still fails if `_clean` is changed to skip `_CTRL.sub` (sanity: revert locally, see red, restore).
+
+### R1-d: f16 test must not match itself (test)
+- **Files:** `tests/test_fix_f16.py:54`.
+- **Change:** rewrite the docstring so it does not contain the literal file name, e.g. `"""Plan acceptance: rg for the removed file name outside docs/auto-trade/ -> 0 (tracked files)."""`. Do not add a self-exclusion, because the plan's own `rg` must also return 0.
+- **Acceptance:** `git grep -n "AGENTS.md" -- . ':!docs/auto-trade/**'` → no output, and the f16 tests pass.
+
+### R1-e: TESTRUN.md pins Python 3.12, then re-run (docs + Haiku)
+- **Files:** `docs/auto-trade/TESTRUN.md:15-18` and the report template (`python:` line ~60).
+- **Change:** replace `uv venv --seed .venv-test` with `rm -rf .venv-test && uv venv --python 3.12 --seed .venv-test`. If uv cannot find 3.12, use `/usr/bin/python3 -m venv .venv-test` after `/usr/bin/python3 --version` shows `3.12.x`. Add a hard gate: `.venv-test/bin/python -c 'import sys; assert sys.version_info[:2]==(3,12), sys.version'`. Stop and report if it fails; never run the suite on another minor version. The report records `.venv-test/bin/python --version`.
+- **Acceptance:** a fresh run on 3.12.x after R1-a..d gives 0 failed and 1 xfailed (f09), and the report shows `Python 3.12.x`. Also re-check that `requirements.txt` installs on 3.12 from the default index (pins were frozen on 3.12, so any failure there is a real F-04 defect).
+
+### R1-f: `colorama` not pinned (F-04 follow-up decision)
+`requirements.txt` was frozen on Linux, so it omits `colorama`, which pytest needs on Windows (`sys_platform == "win32"`). On Windows, pip resolves it unpinned. **Recommendation: pin it** by adding `colorama==0.4.6 ; sys_platform == "win32"` to `requirements.txt` with a comment. It costs nothing on Linux/macOS, closes the last unpinned transitive dependency on the desktop Windows build (desktop.yml installs `requirements.txt`), and keeps a future `--require-hashes` possible. Accepting it instead would need an ACCEPTED.md entry. The better long-term option is to move `pytest` to a `requirements-dev.txt` so the shipped backend has no test deps; that is an owner call for batch 2 (F-12 touches the same install path). Acceptance: `pip install --dry-run --report - -r requirements.txt` on Windows (CI) resolves only pinned versions.
+
+### F-19: `/api/settings` bool coercion and `/api/decisions` param parsing (F-07 addendum ADD-1, ADD-2, settings note): **batch 2**
+- **Files:** `ctb/server.py:157-160` (`/api/decisions`), `:166-168` (`/api/decision/{id}`), `:175-179`, `:234-239`, `:250`, `:275` (`run`/`hours`), `:347-370` (`/api/settings`). Because it touches the same file as **F-08**, F-19 runs **serially with F-08 (same agent, after F-08)**, not in parallel.
+- **Change:**
+  1. `/api/settings`: stop doing `setattr(s, k, typ(body[k]))`. For each bool key (`allow_short`, `exploration_mode`), accept only JSON `true`/`false`, or the strings `"true"/"false"/"1"/"0"` (case-insensitive, stripped); any other value (`"yes"`, `2`, `null`, `[]`, `"maybe"`) → 400 with no state change. Fail closed: never coerce an unknown value to True. Run `exploration_mode` through the same strict parser (today it skips `parse_config`). For non-bool keys, set the typed values from `parse_config`'s return (merged with the current values, since it returns only changed keys). Validate everything before any `setattr`/`save_env`, so a 400 leaves both memory and `.env` untouched.
+  2. Add a helper `_int_q(req, name, default, lo, hi)`. Missing → default; a non-int (`"abc"`, `"1.5"`, `"nan"`, `"../../etc"`) → 400; otherwise clamp to `[lo, hi]`. `/api/decisions` `limit`: `lo=1, hi=1000, default=100`, so `-1` → 1 and `0` → 1. `run`: `lo=1`, no clamp above, a non-int gives 400. `/api/decision/{id}` a non-int → 400 (not 500). `hours`: `float`, and anything non-finite or `<= 0` → 400; cap it at 24*365.
+- **Acceptance:** none of the listed endpoints can return a 500 for any query-string value. `rg -n 'typ\(body\[k\]\)' ctb/server.py` → 0. The string `"false"` never enables a flag.
+- **Tests (`tests/test_fix_f19.py`, aiohttp test client, tmp `.env`):**
+  - settings: `allow_short` set to `"false"`, `"0"`, `"False "`, `false` → False, and `.env` holds the false value; `"true"`, `"1"`, `true` → True; `"yes"`, `2`, `null`, `[]`, `{}`, `"nan"` → 400, the flag is unchanged and `.env` is byte-identical. Same matrix for `exploration_mode` (also checks `CTB_EXPLORATION` is written as `0`/`1`). A mixed body with a valid `min_edge_r` and an invalid `allow_short` → 400 and **neither** is applied. Numeric keys at `nan`, `inf`, `"1e309"`, out-of-range → 400.
+  - decisions: insert 1005 rows. `limit=-1` → 1 row; `limit=0` → 1; `limit=10**9` → 1000; no limit → 100; `limit=abc`, `1.5`, `nan`, `""` → 400 (or the default for `""`, to be decided and asserted). `/api/decision/abc` → 400; `/api/decision/999999` → 404.
+  - run/hours: `run=../../etc`, `run=1e3`, `run=-1` → 400 (or empty for -1, assert one); `hours=abc`, `nan`, `inf`, `-5`, `0` → 400; `hours=1` → 200.
+  - regression: the UI's normal `/api/settings` payload (real JSON bools and numbers) behaves exactly as before.
+- **Owner confirm:** "fail closed (400) on unknown bool strings" is a behaviour change for scripted clients (HANDOFF rule 6, trading-safety flag).
+
+Batch 2 row update: add **F-19** (server.py, serial after F-08) and **R1-f** (requirements.txt; disjoint from the rest of batch 2).
