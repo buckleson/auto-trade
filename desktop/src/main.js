@@ -1,4 +1,4 @@
-// Calibrain Harness desktop shell.
+// auto trade desktop shell.
 //
 // Owns the Python backend (ctb.server, frozen with PyInstaller) for its whole life:
 //   start on a free 127.0.0.1 port -> wait for /api/health -> show the web UI in a native window
@@ -14,7 +14,7 @@ const net = require("node:net");
 const path = require("node:path");
 const http = require("node:http");
 
-const APP_TITLE = "Calibrain Harness";
+const APP_TITLE = "auto trade";
 const RESTART_EXIT_CODE = 75;
 const PREFERRED_PORT = 18800;
 const HEALTH_TIMEOUT_MS = 180_000;
@@ -32,7 +32,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 // ---------------------------------------------------------------- paths
-const userData = app.getPath("userData"); // macOS ~/Library/Application Support/Calibrain Harness, Windows %APPDATA%\Calibrain Harness
+const userData = app.getPath("userData"); // macOS ~/Library/Application Support/auto trade, Windows %APPDATA%\auto trade
 const HOME = path.join(userData, "harness"); // .env (keys), data/ctb.db, KILL: owner-only
 const LOG_DIR = path.join(HOME, "logs");
 const LOG_FILE = path.join(LOG_DIR, "backend.log");
@@ -94,9 +94,17 @@ let logTail = [];
 let logStream = null;
 
 function openLog() {
+  const posix = process.platform !== "win32";
   fs.mkdirSync(LOG_DIR, { recursive: true, mode: 0o700 });
-  try { if (fs.statSync(LOG_FILE).size > 5 * 1024 * 1024) fs.renameSync(LOG_FILE, LOG_FILE + ".1"); } catch { /* none yet */ }
+  if (posix) { try { fs.chmodSync(LOG_DIR, 0o700); } catch { /* best effort */ } }
+  try {
+    if (fs.statSync(LOG_FILE).size > 5 * 1024 * 1024) {
+      fs.renameSync(LOG_FILE, LOG_FILE + ".1");
+      if (posix) { try { fs.chmodSync(LOG_FILE + ".1", 0o600); } catch { /* best effort */ } }
+    }
+  } catch { /* none yet */ }
   logStream = fs.createWriteStream(LOG_FILE, { flags: "a", mode: 0o600 });
+  if (posix) { try { fs.chmodSync(LOG_FILE, 0o600); } catch { /* best effort */ } }
 }
 function onOutput(buf) {
   const text = buf.toString("utf8");
@@ -156,7 +164,7 @@ async function waitHealthy(b) {
     if (dead) return false;
     try {
       const h = await getJSON(`http://127.0.0.1:${b.port}/api/health`);
-      if (h && h.app === "calibrain-harness" && h.pid === b.child.pid) return true;
+      if (h && h.app === "auto-trade" && h.pid === b.child.pid) return true;
     } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 300));
   }
@@ -270,7 +278,7 @@ function createWindow() {
   // Only the local backend renders in this window; everything else opens in the user's browser.
   wc.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: "deny" }; });
   const guardNav = (e, url) => {
-    if (url.startsWith("calibrain://")) { e.preventDefault(); splashAction(url.slice("calibrain://".length)); return; }
+    if (url.startsWith("autotrade://")) { e.preventDefault(); splashAction(url.slice("autotrade://".length)); return; }
     if (!isAppUrl(url)) { e.preventDefault(); openExternal(url); }
   };
   wc.on("will-navigate", guardNav);
@@ -337,7 +345,7 @@ function buildMenu() {
       ],
     },
     { role: "windowMenu" },
-    { role: "help", submenu: [{ label: "About Calibrain Harness", click: showAbout }] },
+    { role: "help", submenu: [{ label: "About auto trade", click: showAbout }] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

@@ -253,7 +253,7 @@ class Engine:
         if not self.budget.try_take():
             return {"ok": False, "error": "hourly model request budget exhausted"}
         try:
-            res = await client.ask({"message": "Connectivity check from Calibrain Harness."},
+            res = await client.ask({"message": "Connectivity check from auto trade."},
                                         {"is_check": {"type": "noul", "instructions": "Does the message say it is a connectivity check?"}})
         except KairosError as exc:
             return {"ok": False, "error": f"{exc.kind}: {exc.message}", "request_id": exc.request_id}
