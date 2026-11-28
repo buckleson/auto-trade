@@ -2,6 +2,7 @@
 // Tiny external store. High-frequency data (ticks, book) lives in its own slices so a tick
 // re-renders only the components that read that slice, not the whole terminal.
 import { useSyncExternalStore } from "react";
+import { safeKeysUrl } from "./safe-url";
 
 export type Tick = { last?: string; mark?: string; bid?: string; ask?: string; testnet_last?: string; pct24h?: number | null; ts: number };
 export type Book = { symbol: string; bids: [number, number][]; asks: [number, number][]; ts: number };
@@ -55,7 +56,7 @@ export type VenueInfo = { name: string; label: string; short: string; keysUrl: s
 export function venueOf(st: any): VenueInfo {
   const name = st?.venue_name || "testnet";
   return { name, label: st?.venue_label || "BYBIT TESTNET", short: name.toUpperCase(), demo: name === "demo",
-           keysUrl: st?.venue_keys_url || "https://testnet.bybit.com/app/user/api-management", realism: !!st?.cost_realism };
+           keysUrl: safeKeysUrl(st?.venue_keys_url, "https://testnet.bybit.com/app/user/api-management"), realism: !!st?.cost_realism };
 }
 export function useVenue(): VenueInfo {
   return venueOf(useStore((s) => s.ov?.settings));

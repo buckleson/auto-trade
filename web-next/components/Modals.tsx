@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, post } from "@/lib/api";
 import { loadOverview, selectTf } from "@/lib/data";
 import { setState, useStore, useVenue } from "@/lib/store";
+import { safeKeysUrl } from "@/lib/safe-url";
 import { age, dt, fx, hrs, sg, short, ud, usd } from "@/lib/format";
 import { ModelLogo, PhIcon, Switch, Sym, VenueLogo } from "./ui";
 import { ShieldCheck, X } from "lucide-react";
@@ -232,8 +233,8 @@ function BybitKeyCard({ venue, k, onSaved }: { venue: "demo" | "testnet"; k: any
       sub={demo ? "Demo funds on the real mainnet market" : "Bybit's separate test exchange"} defaultOpen={!!k && !kv?.api_key?.set && active}
       status={k && <KeyStatus set={!!kv?.api_key?.set} hint={kv?.api_key?.hint} extra={active ? (connected ? "connected" : "not connected") : undefined} bad={active && !connected && !!kv?.api_key?.set} />}>
       {demo
-        ? <p>On <a href={kv?.keys_url || "https://www.bybit.com/app/user/api-management"} target="_blank" rel="noopener noreferrer">bybit.com</a>, switch to <b>Demo Trading</b> first (avatar menu), then open avatar › <b>API</b>. Allow <b>Contract: Orders and Positions</b> and leave <b>withdrawals off</b>. Testnet keys and normal mainnet keys are rejected. Fills, fees and funding are re-booked at real-market cost.</p>
-        : <p>Create the key at <a href={kv?.keys_url || "https://testnet.bybit.com/app/user/api-management"} target="_blank" rel="noopener noreferrer">testnet.bybit.com › API management</a>. Allow <b>Contract: Orders and Positions</b> and leave <b>withdrawals off</b>. Mainnet keys are rejected.</p>}
+        ? <p>On <a href={safeKeysUrl(kv?.keys_url, "https://www.bybit.com/app/user/api-management")} target="_blank" rel="noopener noreferrer">bybit.com</a>, switch to <b>Demo Trading</b> first (avatar menu), then open avatar › <b>API</b>. Allow <b>Contract: Orders and Positions</b> and leave <b>withdrawals off</b>. Testnet keys and normal mainnet keys are rejected. Fills, fees and funding are re-booked at real-market cost.</p>
+        : <p>Create the key at <a href={safeKeysUrl(kv?.keys_url, "https://testnet.bybit.com/app/user/api-management")} target="_blank" rel="noopener noreferrer">testnet.bybit.com › API management</a>. Allow <b>Contract: Orders and Positions</b> and leave <b>withdrawals off</b>. Mainnet keys are rejected.</p>}
       <label className="fld">API key<input ref={key} type="password" autoComplete="off" spellCheck={false} placeholder={kv?.api_key?.set ? `saved ${kv.api_key.hint}, paste to replace` : `${venue} API key`} /></label>
       <label className="fld">API secret<input ref={secret} type="password" autoComplete="off" spellCheck={false} placeholder={`${venue} API secret`} /></label>
       <div className="keyactions">
