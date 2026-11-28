@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/calibrain-harness-logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/brand/calibrain-harness-logo-light.svg">
-    <img alt="Calibrain Harness" src="docs/brand/calibrain-harness-logo-light.svg" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/auto-trade-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/auto-trade-logo-light.svg">
+    <img alt="auto trade" src="docs/brand/auto-trade-logo-light.svg" width="420">
   </picture>
 </p>
 
@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zadescoxp/calibrain-harness/releases/latest"><img alt="latest release" src="https://img.shields.io/github/v/release/zadescoxp/calibrain-harness?style=flat-square&color=ff8a1f&label=release"></a>
-  <a href="https://github.com/zadescoxp/calibrain-harness/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/zadescoxp/calibrain-harness/total?style=flat-square&color=3a3a3a"></a>
+  <a href="https://github.com/buckleson/auto-trade/releases/latest"><img alt="latest release" src="https://img.shields.io/github/v/release/buckleson/auto-trade?style=flat-square&color=ff8a1f&label=release"></a>
+  <a href="https://github.com/buckleson/auto-trade/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/buckleson/auto-trade/total?style=flat-square&color=3a3a3a"></a>
   <img alt="platforms: macOS | Windows" src="https://img.shields.io/badge/desktop-macOS%20%7C%20Windows-3a3a3a?style=flat-square">
   <img alt="venues: Bybit Demo | Testnet" src="https://img.shields.io/badge/venues-Bybit%20Demo%20%7C%20Testnet-3a3a3a?style=flat-square">
   <img alt="models: Kairos | Jev" src="https://img.shields.io/badge/models-Kairos%20%7C%20Jev-3a3a3a?style=flat-square">
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://zadescoxp.github.io/calibrain-harness/"><b>Website</b></a> ·
+  <a href="https://buckleson.github.io/auto-trade/"><b>Website</b></a> ·
   <a href="#download"><b>Download</b></a> ·
   <a href="#quick-start"><b>Run from source</b></a> ·
   <a href="#using-the-terminal"><b>Using the terminal</b></a> ·
@@ -35,8 +35,8 @@
 > interfaces and defaults change between releases. Nothing here is financial advice.
 
 <p align="center">
-  <a href="docs/media/calibrain-harness-demo.mp4"><img alt="Calibrain Harness terminal demo (click for the full video)" src="docs/media/calibrain-harness-demo.gif" width="880"></a>
-  <br><sub>Live terminal: monitor, Kairos signals, evaluation and news. <a href="docs/media/calibrain-harness-demo.mp4">Watch the full 1-minute video</a>.</sub>
+  <a href="docs/media/auto-trade-demo.mp4"><img alt="auto trade terminal demo (click for the full video)" src="docs/media/auto-trade-demo.gif" width="880"></a>
+  <br><sub>Live terminal: monitor, Kairos signals, evaluation and news. <a href="docs/media/auto-trade-demo.mp4">Watch the full 1-minute video</a>.</sub>
 </p>
 
 ## Download
@@ -52,22 +52,22 @@ keys into **KEYS**.
   </tr>
   <tr>
     <td><b>macOS</b> · Apple Silicon (M1–M4)</td>
-    <td><a href="https://github.com/zadescoxp/calibrain-harness/releases/latest/download/Calibrain-Harness-mac-arm64.dmg"><img alt="Download for macOS Apple Silicon" src="https://img.shields.io/badge/Download-.dmg%20(Apple%20Silicon)-ff8a1f?style=for-the-badge&logo=apple&logoColor=white"></a></td>
+    <td><a href="https://github.com/buckleson/auto-trade/releases/latest/download/auto-trade-mac-arm64.dmg"><img alt="Download for macOS Apple Silicon" src="https://img.shields.io/badge/Download-.dmg%20(Apple%20Silicon)-ff8a1f?style=for-the-badge&logo=apple&logoColor=white"></a></td>
     <td>macOS 11 or later</td>
   </tr>
   <tr>
     <td><b>macOS</b> · Intel</td>
-    <td><a href="https://github.com/zadescoxp/calibrain-harness/releases/latest/download/Calibrain-Harness-mac-x64.dmg"><img alt="Download for macOS Intel" src="https://img.shields.io/badge/Download-.dmg%20(Intel)-ff8a1f?style=for-the-badge&logo=apple&logoColor=white"></a></td>
+    <td><a href="https://github.com/buckleson/auto-trade/releases/latest/download/auto-trade-mac-x64.dmg"><img alt="Download for macOS Intel" src="https://img.shields.io/badge/Download-.dmg%20(Intel)-ff8a1f?style=for-the-badge&logo=apple&logoColor=white"></a></td>
     <td>macOS 11 or later</td>
   </tr>
   <tr>
     <td><b>Windows</b> · 64-bit</td>
-    <td><a href="https://github.com/zadescoxp/calibrain-harness/releases/latest/download/Calibrain-Harness-win-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-.exe%20installer-ff8a1f?style=for-the-badge&logo=windows&logoColor=white"></a></td>
+    <td><a href="https://github.com/buckleson/auto-trade/releases/latest/download/auto-trade-win-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-.exe%20installer-ff8a1f?style=for-the-badge&logo=windows&logoColor=white"></a></td>
     <td>Windows 10 / 11, per-user install, no admin rights</td>
   </tr>
 </table>
 
-All versions and checksums are on the [releases page](https://github.com/zadescoxp/calibrain-harness/releases). Not sure which Mac you have?
+All versions and checksums are on the [releases page](https://github.com/buckleson/auto-trade/releases). Not sure which Mac you have?
 Apple menu › **About This Mac**: "Chip: Apple M…" means Apple Silicon.
 
 **First launch.** The builds are not code-signed yet, so the OS asks once:
@@ -86,7 +86,7 @@ Apple menu › **About This Mac**: "Chip: Apple M…" means Apple Silicon.
 
 ## What it is
 
-Calibrain Harness connects a **high-speed classification model** to perpetual futures and treats every answer
+auto trade connects a **high-speed classification model** to perpetual futures and treats every answer
 as a forecast that will be checked. On each closed bar it asks the model a small set of
 **labellable questions** ("which is touched first in the next 2 h: +1.0% or −0.6%?"), turns the
 probabilities into expected value in code, trades the ones that clear the gates on Bybit Demo Trading or Testnet
@@ -97,7 +97,7 @@ You get two things: a trading bot, and an honest evaluation of the model behind 
 
 ### Supported models
 
-Calibrain Harness is built for any fast classifier that returns calibrated probabilities over a fixed set
+auto trade is built for any fast classifier that returns calibrated probabilities over a fixed set
 of options. **Kairos** and **Jev** are supported today; switch between them live with **MODEL** in the
 terminal's function-key bar.
 
@@ -139,8 +139,8 @@ Requirements: Python 3.12, Node.js 20+ with npm, a Kairos or Jev API key, and By
 Just want to use it? Grab the [desktop app](#download) instead.
 
 ```bash
-git clone https://github.com/zadescoxp/calibrain-harness.git
-cd calibrain-harness
+git clone https://github.com/buckleson/auto-trade.git
+cd auto-trade
 
 # 1. Python service (data, model calls, execution, API)
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -212,8 +212,8 @@ about 130 MB per installer.
   the last log lines with RESTART / OPEN LOG FOLDER / QUIT.
 - Keeps state in a per-user folder, never inside the app bundle. The folder is owner-only and opens from
   **File › Open Data Folder**. On first run it gets a `.env` with `CTB_VENUE=demo`.
-  - macOS: `~/Library/Application Support/Calibrain Harness/harness/`
-  - Windows: `%APPDATA%\Calibrain Harness\harness\`
+  - macOS: `~/Library/Application Support/auto trade/harness/`
+  - Windows: `%APPDATA%\auto trade\harness\`
 
   It holds `.env` (keys and settings: mode 0600 on macOS; on Windows the per-user ACL of `%APPDATA%` applies), `data/ctb.db`, `KILL` and `logs/backend.log`. Keys
   exported in the shell that launched the app are ignored, so this `.env` is the only source of keys.
@@ -262,7 +262,7 @@ The installers are currently **unsigned**. The macOS app is ad-hoc signed (`desk
 so it runs on Apple Silicon, but Gatekeeper and SmartScreen will warn:
 
 - **macOS:** the first time, right-click the app › **Open** (or System Settings › Privacy & Security ›
-  **Open Anyway**). A build you download yourself may need `xattr -dr com.apple.quarantine "/Applications/Calibrain Harness.app"`.
+  **Open Anyway**). A build you download yourself may need `xattr -dr com.apple.quarantine "/Applications/auto trade.app"`.
 - **Windows:** SmartScreen › **More info** › **Run anyway**.
 
 To sign, add these repository secrets. The workflow passes them to electron-builder and skips any that are
@@ -624,9 +624,13 @@ never commit `.env` or anything under `data/`.
 
 ## Disclaimer
 
-Calibrain Harness is research software for testnet forward-testing. It is not investment advice, it has not
+auto trade is research software for testnet forward-testing. It is not investment advice, it has not
 been audited, and past testnet results say nothing reliable about future returns.
 
 ## License
 
 [MIT](LICENSE). Use, modify and redistribute freely; the software comes with no warranty.
+
+---
+
+auto trade is derived from calibrain-harness by zadescoxp (MIT).
