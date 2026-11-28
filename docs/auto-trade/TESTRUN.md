@@ -118,7 +118,10 @@ Expected failures on the current code (suspected source bugs, plan says "no 500"
 
 Expected xfail (strict), outside F-19 scope: `test_settings_malformed_json_is_400_not_500` (`req.json()` decode error -> 500) and `test_settings_bad_probe_rate_rejected_before_anything_applied` (`probe_rate` parsed with bare `float()` after `setattr`/`save_env`, so a bad value gives 500 with settings already applied).
 
+After Batch-2 fix round 2 (R2-a..c in FIXES.md): **0 failed, 8 xfailed** (f09 + the two strict F-19 xfails above, all params). The three round-2 failures (`test_decisions_limit_clamped[limit11/limit12]`, `test_validation_report_injection_shaped_strings_are_bound[params1-/api/report]`) must pass; any failure in them, or in the new R2-c tests, is a regression.
+
 Plan-vs-code choices the tests pin:
+- Bounded int params (`limit`) clamp any well-formed integer, however large (`"9"*400`, `2**63` -> 1000); only a non-int or a >4300-digit string (Python's `int()` cap) is 400. Unbounded `run` and `/api/decision/{id}` outside int64 -> 400.
 - JSON integers `0`/`1` for `allow_short`/`exploration_mode` -> 400 (plan accepts only JSON bools and the strings `"true"/"false"/"1"/"0"`).
 - `limit=""` / `run=""` / `hours=""` -> default; whitespace-only (`"  "`, `"\t"`) -> 400 (unlike F-01, where whitespace means absent).
 - `run=-1` and `run=0` clamp to run 1 -> 200 (empty), not 400.

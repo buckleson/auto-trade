@@ -254,3 +254,34 @@ Haiku run (ee79cc2, on CPython 3.15.1 by mistake): 3 failed, 319 passed, 1 xfail
 - **Owner confirm:** "fail closed (400) on unknown bool strings" is a behaviour change for scripted clients (HANDOFF rule 6, trading-safety flag).
 
 Batch 2 row update: add **F-19** (server.py, serial after F-08) and **R1-f** (requirements.txt; disjoint from the rest of batch 2).
+
+---
+
+## Batch-2 fix round 2
+
+Haiku run on CPython 3.12: 1028 passed, 3 failed, 8 xfailed (xfails all expected: f09 + the two strict F-19 out-of-scope xfails). All 3 failures are in `tests/test_fix_f19.py`; verdicts from reading `ctb/server.py` `_int_s`/`_int_q`/`_hours_q`, `ctb/evaluation/metrics.py`, and reproducing on `.venv-test`. R2-a and R2-b are file-disjoint and can run in parallel; R2-c follows them.
+
+| Failure | Wrong side | Why |
+|---|---|---|
+| `test_decisions_limit_clamped[limit11-1000]` (`"9"*400`) | **SOURCE** | F-19 change 2: "a non-int → 400; **otherwise clamp to [lo, hi]**". `"9"*400` is a well-formed int, so it must clamp to 1000. `_int_s` applies the int64 range check (added for SQLite binding of the *unbounded* `run` and `id`) before `_int_q` clamps, so a bounded param is rejected for a value it would have clamped anyway. |
+| `test_decisions_limit_clamped[limit12-1000]` (`2**63`) | **SOURCE** | Same cause. |
+| `test_validation_report_injection_shaped_strings_are_bound[params1-/api/report]` | **SOURCE** (robustness bug, not injection) | `/api/report` ignores `tf` entirely, so this is just `GET /api/report` on a DB with 10 ok decisions whose `request_bytes` is NULL. `metrics.py:221` guards on `if ok` but averages the *filtered* list `[... if d["request_bytes"]]`, which is empty → `StatisticsError` → 500. Reproduced with **no params**: `GET /api/report` and `GET /api/metrics` both 500 on that DB; an empty DB or a filter that matches nothing (`hours=1`, bad `model`) is 200 because then `ok == []`. Legacy rows / rows without `request_bytes` hit it in real use. |
+
+**Clamp vs 400 for huge well-formed integers:** clamp. The plan says clamp for anything that parses as an int, the param has a hard upper bound so the value never reaches SQLite, and `-1`/`0`/`10**9` already clamp. A 400 at 2**63 but a clamp at 2**62 would be an arbitrary seam with no security benefit. The security-relevant limits stay: (1) a non-int is 400; (2) Python's 4300-digit `int()` cap still makes `"9"*5000` a 400 (pinned by `test_decisions_bad_limit_is_400`; this bounds parse cost and is accepted as the length guard); (3) params with **no** upper bound (`run`) and path ids (`/api/decision/{id}`) keep the int64 check → 400, because they are bound into SQLite.
+
+### R2-a: bounded int params clamp before the int64 check (source)
+- **File:** `ctb/server.py` `_int_s` / `_int_q` (~L185-199).
+- **Change:** split parsing from the range check. Add `_parse_int(raw, name) -> int` = `int(str(raw).strip())`, `ValueError` → the existing 400 JSON (`"{name} must be a whole number"`). `_int_s(raw, name)` = `_parse_int` + the existing `-2**63 <= v < 2**63` check (still used for `/api/decision/{id}`). `_int_q`: `v = max(lo, _parse_int(raw, name))`; if `hi is not None` return `min(v, hi)`; else (unbounded, i.e. `run`) apply the int64 check and 400 if out of range. No other behaviour change.
+- **Acceptance:** `limit` `"9"*400`, `2**63`, `10**9` → 200 with 1000 rows; `-(2**63)` and `"-"+"9"*400` → 1 row; `"9"*5000` → 400; `run=2**63` → 400 on all 4 RUN_ENDPOINTS; `/api/decision/9223372036854775808` → 400. Whole `test_fix_f19.py` green apart from the 2 strict xfails.
+
+### R2-b: empty-subset averages in metrics return None (source)
+- **File:** `ctb/evaluation/metrics.py:221` (and the same pattern at `:385`).
+- **Change (L221):** compute `rb = [d["request_bytes"] for d in ok if d["request_bytes"]]` and set `"request_bytes_mean": _r4(statistics.fmean(rb)) if rb else None`, matching `input_tokens_mean` on the line above. **L385** has the same bug (guarded on `trades`, averages the `ev_r is not None` subset): `ev = [t["ev_r"] for t in trades if t["ev_r"] is not None]`, `"avg_predicted_ev_r": _r4(statistics.fmean(ev)) if ev else None`. No other changes; `report.render` must already tolerate `None` here (check it formats `None` without a `TypeError`; if not, render `n/a` at that spot only).
+- **Acceptance:** `GET /api/metrics` and `GET /api/report` with no params on a DB of ok decisions with NULL `request_bytes` → 200, `ops.request_bytes_mean` is `null`; with closed trades whose `ev_r` are all NULL → 200, `avg_predicted_ev_r` is `null`. `rg -n 'fmean\(\[.* if .*\]\)\) if ok' ctb/evaluation/metrics.py` → 0.
+
+### R2-c: test changes (test, Opus-test)
+- **File:** `tests/test_fix_f19.py`. No change to the 3 failing cases: they stay as written and must pass after R2-a/R2-b.
+- **Add:** `test_metrics_and_report_with_unscored_decisions_are_200` parametrized over `["/api/metrics", "/api/report"]`, no params, `_engine(tmp_path, seed=10)` → 200 (this is the real bug; the injection test only hit it by accident). Add one case with a closed trade row whose `ev_r` is NULL for `/api/metrics` → 200 and `avg_predicted_ev_r is None`.
+- **Add:** `test_run_int64_overflow_is_400` over RUN_ENDPOINTS with `run=str(2**63)` → exactly 400 (tightens `test_run_outside_int64_is_not_500`, which accepts 200 or 400), and `limit="-"+"9"*400` → 200 with 1 row in the clamp parametrize.
+- **Note in the injection test docstring:** `/api/report` does not read `tf`, so the `tf` case only proves the endpoint does not fail; binding of `tf` is covered by the `/api/metrics` and `/api/validation` cases.
+- **Acceptance:** Haiku re-runs the full suite on 3.12 → **0 failed, 8 xfailed**, passed = 1031 + the new cases, exit 0.
