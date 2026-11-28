@@ -266,10 +266,12 @@ function createWindow() {
   const wc = win.webContents;
   // Only the local backend renders in this window; everything else opens in the user's browser.
   wc.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: "deny" }; });
-  wc.on("will-navigate", (e, url) => {
+  const guardNav = (e, url) => {
     if (url.startsWith("calibrain://")) { e.preventDefault(); splashAction(url.slice("calibrain://".length)); return; }
     if (!isAppUrl(url)) { e.preventDefault(); openExternal(url); }
-  });
+  };
+  wc.on("will-navigate", guardNav);
+  wc.on("will-redirect", guardNav);
   wc.on("render-process-gone", (_e, d) => { if (!quitting && d.reason !== "clean-exit") wc.reload(); });
   loadSplash();
 }
@@ -327,7 +329,7 @@ function buildMenu() {
     {
       label: "View",
       submenu: [
-        { role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }, { type: "separator" },
+        { role: "reload" }, { role: "forceReload" }, ...(app.isPackaged ? [] : [{ role: "toggleDevTools" }]), { type: "separator" },
         { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" },
       ],
     },
@@ -351,6 +353,7 @@ app.whenReady().then(async () => {
   openLog();
   // the UI needs no camera, mic, notifications, geolocation, ...
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
   buildMenu();
   createWindow();
   if (await launchBackend()) loadApp();
