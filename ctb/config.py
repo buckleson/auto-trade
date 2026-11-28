@@ -32,7 +32,7 @@ def _init_home() -> None:
         try:
             fd = os.open(ENV_PATH, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write("# Calibrain Harness settings and keys. Edited from the app (KEYS / CONFIG).\n"
+                f.write("# auto trade settings and keys. Edited from the app (KEYS / CONFIG).\n"
                         "CTB_VENUE=demo\n")
         except FileExistsError:
             pass

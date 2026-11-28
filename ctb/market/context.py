@@ -37,7 +37,7 @@ SYMBOL_KEYWORDS = {
     "ADAUSDT": ["cardano", "ada"],
 }
 MARKET_WIDE = ["crypto", "sec", "fed", "etf", "stablecoin", "tariff", "inflation", "cpi", "rate cut", "liquidat"]
-UA = {"User-Agent": "Mozilla/5.0 (compatible; classifier-trading-bot/0.1)"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; auto-trade/0.1)"}
 
 
 def _strip(text: str) -> str:
