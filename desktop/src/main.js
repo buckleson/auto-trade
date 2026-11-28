@@ -359,6 +359,13 @@ function showAbout() {
 // ---------------------------------------------------------------- app events
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
+app.setAboutPanelOptions({
+  applicationName: "auto trade",
+  copyright: "Built by buckleson",
+  credits: "Derived from calibrain-harness by zadescoxp (MIT)",
+  website: "https://github.com/buckleson/auto-trade",
+});
+
 app.whenReady().then(async () => {
   fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
   openLog();

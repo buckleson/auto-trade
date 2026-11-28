@@ -2,6 +2,7 @@
   "name": "auto-trade",
   "version": "0.1.0",
   "private": true,
+  "author": "buckleson",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

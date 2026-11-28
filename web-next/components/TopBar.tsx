@@ -290,6 +290,7 @@ export function StatusLine() {
         <span>LDN <b>{local ? fmt["Europe/London"].format(now) : "--:--"}</b></span>
         <span>UTC <b>{new Date(now).toISOString().slice(11, 19)}</b></span>
       </span>
+      <a href="https://github.com/buckleson/auto-trade" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", opacity: 0.6 }}>built by buckleson</a>
     </footer>
   );
 }

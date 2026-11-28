@@ -1,9 +1,10 @@
 {
   "name": "auto-trade",
   "productName": "auto trade",
+    "copyright": "Copyright © 2026 buckleson",
   "version": "0.2.0",
   "description": "auto trade: a crypto perp trading research terminal (Bybit Demo / Testnet only)",
-  "author": "auto trade",
+  "author": "buckleson",
   "license": "SEE LICENSE IN ../LICENSE",
   "private": true,
   "main": "src/main.js",

@@ -19,6 +19,8 @@
   <a href="LICENSE"><img alt="license: MIT" src="https://img.shields.io/badge/license-MIT-3a3a3a?style=flat-square"></a>
 </p>
 
+<p align="center">Built by <a href="https://github.com/buckleson">buckleson</a></p>
+
 <p align="center">
   <a href="https://buckleson.github.io/auto-trade/"><b>Website</b></a> ·
   <a href="#download"><b>Download</b></a> ·
