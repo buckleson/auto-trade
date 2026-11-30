@@ -684,7 +684,8 @@ def test_post_keys_llm_saves_and_tests(tmp_path, env_file, sleeps, caplog):
     assert out["model"] == "claude-sonnet-5-5"
     assert calls == [{"CTB_LLM_API_KEY": KEY, "CTB_LLM_PROVIDER": "anthropic", "CTB_LLM_MODEL": ""}]
     assert f"CTB_LLM_API_KEY={KEY}" in f.read_text().splitlines()
-    assert oct(f.stat().st_mode & 0o777) == "0o600"
+    if sys.platform != "win32":  # Windows has no POSIX file modes
+        assert oct(f.stat().st_mode & 0o777) == "0o600"
     c = e.session.calls[0]
     assert URL(c["url"]).host == "api.anthropic.com" and c["headers"]["x-api-key"] == KEY
     _no_secret(text, caplog.text)
