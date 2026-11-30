@@ -25,6 +25,8 @@ BASELINE = ["api.bybit.com", "api-demo.bybit.com", "api-testnet.bybit.com", "str
             "registry.npmjs.org"]
 # The project's own hosts after the white-label: README now legitimately links the owner's site and GitHub org.
 BASELINE += ["buckleson.github.io", "github.com"]
+# any-LLM provider hosts (ctb/models.py LLM_PROVIDERS)
+BASELINE += ["api.openai.com", "api.anthropic.com", "generativelanguage.googleapis.com", "api.mistral.ai"]
 URL_HOST = re.compile(r"\b(?:https?|wss?)://([^/\s)\]>\"'`<]+)", re.I)
 
 

@@ -81,7 +81,7 @@ def load_dotenv(path: Path | None = None) -> None:
 def save_env(updates: dict[str, str], path: Path = ENV_PATH) -> None:
     """Upsert KEY=value lines in .env (keeps comments/other keys), owner-only permissions."""
     for k, v in updates.items():
-        if not k.replace("_", "").isalnum() or any(c in v for c in "\r\n"):
+        if not k.replace("_", "").isalnum() or any(ord(c) < 32 or ord(c) == 127 for c in v):
             raise ValueError(f"invalid value for {k}")
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     done: set[str] = set()
@@ -159,7 +159,10 @@ class Settings:
 
     # --- kairos ---
     # which classification model makes the decisions: "kairos" or "jev" (see ctb/models.py)
-    model_provider: str = os.environ.get("CTB_MODEL_PROVIDER", "kairos").strip().lower()
+    # a fresh install (no model key anywhere) defaults to "llm"
+    model_provider: str = (os.environ.get("CTB_MODEL_PROVIDER", "").strip().lower()
+                           or ("kairos" if os.environ.get("KAIROS_API_KEY", "").strip() or os.environ.get("TYPESAFE_API_KEY", "").strip()
+                               else "llm"))
     kairos_base_url: str = _env_base_url("KAIROS_BASE_URL", "https://minara.cloud")
     kairos_model: str = "DMIND/Kairos"
     kairos_timeout_s: float = _f("CTB_KAIROS_TIMEOUT_S", 120)

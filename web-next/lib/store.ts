@@ -18,6 +18,7 @@ export type State = {
   perf: Record<string, [number, number][]>;
   symbol: string | null;
   tf: string;
+  market: "crypto" | "india";
   view: "mon" | "eval" | "valid" | "trades" | "news" | "log";
   ticks: Record<string, Tick>;
   book: Book | null;
@@ -29,7 +30,7 @@ export type State = {
 
 let state: State = {
   ov: null, mon: null, mkt: null, decisions: [], latest: {}, news: { forecasts: [], headlines: [] }, perf: {},
-  symbol: null, tf: "5", view: "mon", ticks: {}, book: null,
+  symbol: null, tf: "5", market: "crypto", view: "mon", ticks: {}, book: null,
   socket: { connected: false, lastMsg: 0, latencyMs: null, msgs: 0 }, modal: null, cmdHint: null,
   rev: { trades: 0, events: 0, eval: 0 },
 };
@@ -49,6 +50,16 @@ const subscribe = (l: () => void) => {
 /** Subscribe to one slice. The selector must return a stable reference (a store field), not a new object. */
 export function useStore<T>(sel: (s: State) => T): T {
   return useSyncExternalStore(subscribe, () => sel(state), () => sel(state));
+}
+
+const MARKET_KEY = "auto-trade.market";
+/** Switch between the crypto terminal and the Indian-stocks view; the choice is remembered (storage may be blocked). */
+export function setMarket(m: "crypto" | "india") {
+  setState({ market: m });
+  try { localStorage.setItem(MARKET_KEY, m); } catch { /* storage unavailable: the choice just is not remembered */ }
+}
+export function loadMarketPref() {
+  try { if (localStorage.getItem(MARKET_KEY) === "india") setState({ market: "india" }); } catch { /* ignore */ }
 }
 
 /** The order venue (Bybit testnet or Demo Trading). Old servers without venue fields read as testnet. */

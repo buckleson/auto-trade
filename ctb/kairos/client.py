@@ -155,8 +155,12 @@ class SystemOneClient:
                     if r.status != 200:
                         err = _error_from(r.status, data, spec)
                         if err.retryable and attempt <= self.max_retries:
-                            retry_after = r.headers.get("Retry-After")
-                            delay = float(retry_after) if retry_after and retry_after.replace(".", "").isdigit() else 2.0 * attempt
+                            try:
+                                delay = float(r.headers.get("Retry-After") or -1)
+                            except ValueError:
+                                delay = -1.0
+                            if not 0 <= delay < float("inf"):
+                                delay = 2.0 * attempt
                             await asyncio.sleep(min(delay, 30))
                             continue
                         raise err

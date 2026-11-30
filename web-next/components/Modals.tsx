@@ -72,7 +72,7 @@ function HelpModal() {
   const rows: [string, string][] = [
     ["BTC · ETH · SOL …", "Load a symbol into chart, model signal, book and stats"], ["ASK", "Ask the active model now for the loaded symbol (1 request)"],
     ["PRB", "Ask + repeat & mirror consistency probes (4 requests)"], ["1M 5M 15M 1H 4H", "Chart timeframe (view only)"],
-    ["POS 10", "Max open positions (1–50); new entries only"], ["TF 1M · TF 5M · TF 15M · TF 1H", "Trading timeframe: how often the model decides and trades"], ["MODEL", "Kairos or Jev: switch with Model under the header (starts a new run)"],
+    ["POS 10", "Max open positions (1–50); new entries only"], ["TF 1M · TF 5M · TF 15M · TF 1H", "Trading timeframe: how often the model decides and trades"], ["MODEL", "LLM, Kairos or Jev: switch with Model under the header (starts a new run)"],
     ["UNIV", "Choose the symbols the bot watches and trades"], ["STRAT", "Strategy: brackets, entries, mirror averaging, triggers, filters, sizing"],
     ["CONFIG · VENUE", "Every other setting: venue (demo / testnet), costs, risk, gates, execution, model budget"],
     ["MON EVAL VALID TRD NEWS LOG", "Switch screen (F1 F2 F6 F3 F4 F5)"], ["KEYS · HELP", "API keys · this list"], ["/", "Focus the symbol / command field from anywhere"],
@@ -220,6 +220,53 @@ function ModelKeyCard({ id, name, sub, logo, info, k, active, onSaved, withUrl }
   );
 }
 
+const LLM_LINKS: Record<string, [string, string]> = {
+  anthropic: ["Claude (Anthropic)", "https://console.anthropic.com/settings/keys"],
+  openai: ["OpenAI", "https://platform.openai.com/api-keys"],
+  gemini: ["Gemini", "https://aistudio.google.com/apikey"],
+  mistral: ["Mistral", "https://console.mistral.ai/api-keys"],
+};
+
+function LLMKeyCard({ k, active, onSaved }: { k: any; active: boolean; onSaved: () => void }) {
+  const key = useRef<HTMLInputElement>(null), model = useRef<HTMLInputElement>(null);
+  const st = k?.llm;
+  const [prov, setProv] = useState<string>("");
+  const p = prov || st?.provider || "openai";
+  const [msg, setMsg] = useState<KeyResult>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const result = (r: any) => setMsg(r.ok ? { ok: true, text: `LLM reachable in ${r.latency_ms} ms, model ${r.model || ""}` } : { ok: false, text: r.error });
+  const run = async (what: string, fn: () => Promise<void>) => { setBusy(what); try { await fn(); } finally { setBusy(null); } };
+  const [label, link] = LLM_LINKS[p] || LLM_LINKS.openai;
+  return (
+    <Provider logo={<ModelLogo provider="llm" size={26} />} name="LLM" sub={`Your own key: ${st?.model_id || "Claude, OpenAI, Gemini or Mistral"}`} active={active}
+      defaultOpen={!!k && !st?.set && active} status={k && <KeyStatus set={!!st?.set} hint={st?.hint} />}>
+      <p>Paste one key from Claude, OpenAI, Gemini or Mistral and pick its provider. Get a key from <a href={safeKeysUrl(link, "https://platform.openai.com/api-keys")} target="_blank" rel="noopener noreferrer">{label}</a>. Market data and open-trade context are sent to that provider for every decision.</p>
+      <label className="fld">Provider
+        <select value={p} onChange={(e) => setProv(e.target.value)}>
+          {Object.entries(LLM_LINKS).map(([id, [n]]) => <option key={id} value={id}>{n}</option>)}
+        </select></label>
+      <label className="fld">API key<input ref={key} type="password" autoComplete="off" spellCheck={false} placeholder={st?.set ? `saved ${st.hint}, paste a new key to replace it` : "paste your API key"} /></label>
+      <label className="fld">Model id (optional)<input ref={model} type="text" autoComplete="off" spellCheck={false} placeholder={st?.model_id || "provider default"} /></label>
+      <div className="keyactions">
+        <button className="btn primary" type="button" disabled={!!busy} onClick={() => run("save", async () => {
+          const v = key.current!.value.trim();
+          if (!v) return setMsg({ ok: false, text: "Paste a key first." });
+          try {
+            result(await post("/api/keys/llm", { provider: p, api_key: v, model: model.current?.value.trim() || null }));
+            key.current!.value = "";
+          } catch (e: any) { setMsg({ ok: false, text: e.message }); }
+          onSaved();
+        })}>{busy === "save" ? "Saving…" : "Save and test"}</button>
+        <button className="btn" type="button" disabled={!!busy || !st?.set} onClick={() => run("test", async () => {
+          try { result(await post("/api/keys/llm/test")); } catch (e: any) { setMsg({ ok: false, text: e.message }); }
+        })}>{busy === "test" ? "Testing…" : "Test saved key"}</button>
+        <span className="muted">A test uses 1 request from the hourly budget.</span>
+      </div>
+      <div className={`keymsg ${msg ? (msg.ok ? "ok" : "bad") : ""}`} role="status">{msg?.text}</div>
+    </Provider>
+  );
+}
+
 function BybitKeyCard({ venue, k, onSaved }: { venue: "demo" | "testnet"; k: any; onSaved: () => void }) {
   const key = useRef<HTMLInputElement>(null), secret = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<KeyResult>(null);
@@ -263,7 +310,7 @@ function BybitKeyCard({ venue, k, onSaved }: { venue: "demo" | "testnet"; k: any
 
 function KeysModal() {
   const [k, setK] = useState<any>(null);
-  const active = useStore((s) => s.ov?.settings.model_provider) || "kairos";
+  const active = useStore((s) => s.ov?.settings.model_provider) || "llm";
   const load = () => api("/api/keys").then(setK);
   useEffect(() => { load().catch(() => {}); }, []);
   const saved = () => { load().catch(() => {}); loadOverview(); };
@@ -275,8 +322,7 @@ function KeysModal() {
         <p>Keys are saved {k?.storage === "app" ? "in this app's private data folder (File › Open Data Folder)" : "to .env in the project folder (gitignored)"} with owner-only permissions and apply at once. They are never logged or shown again; only their last four characters appear here. Switch a provider on to add or replace its key.</p>
       </div>
       {!k ? <div className="empty">Loading…</div> : <>
-        <ModelKeyCard id="kairos" name="Kairos" sub="DMind via Minara Cloud" logo={<ModelLogo provider="kairos" size={26} />} k={k} active={active === "kairos"} onSaved={saved} withUrl
-          info={<>Create a key at <a href="https://minara.cloud" target="_blank" rel="noopener noreferrer">minara.cloud</a> in a <b>Kairos-enabled group</b>.</>} />
+        <LLMKeyCard k={k} active={active === "llm"} onSaved={saved} />
         <ModelKeyCard id="jev" name="Jev" sub={`TypeSafe, ${k.jev?.model_id || "jev"}`} logo={<ModelLogo provider="jev" size={26} />} k={k} active={active === "jev"} onSaved={saved}
           info={<>Create a key in the <a href="https://console.typesafe.ai/keys" target="_blank" rel="noopener noreferrer">TypeSafe console</a>. Billed per input token. The model version is pinned (override with <code>CTB_JEV_MODEL</code>) so results never mix releases. Switch to Jev with Model in the bar under the header.</>} />
         <BybitKeyCard venue="demo" k={k} onSaved={saved} />

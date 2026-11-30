@@ -1,12 +1,13 @@
 "use client";
 import { useEffect } from "react";
 import { connectSocket, loadDecisions, loadMarket, loadMonitor, loadNews, loadOverview, loadPerf } from "@/lib/data";
-import { setState, useStore } from "@/lib/store";
+import { loadMarketPref, setState, useStore } from "@/lib/store";
 import { Alerts, AppHeader, ControlBar, StatusLine } from "./TopBar";
 import { MonitorView } from "./Monitor";
 import { EvalView, LogView, NewsView, TradesView } from "./Views";
 import { Modals } from "./Modals";
 import { ValidationView } from "./Validation";
+import { India } from "./India";
 import { Tip } from "./Tip";
 import { setExpanded } from "./ui";
 
@@ -20,7 +21,10 @@ function every(ms: number, fn: () => Promise<unknown>) {
 
 export default function Terminal() {
   const view = useStore((s) => s.view);
+  const market = useStore((s) => s.market);
   const ready = useStore((s) => !!s.ov);
+
+  useEffect(loadMarketPref, []);
 
   useEffect(() => {
     let stop: (() => void)[] = [];
@@ -68,12 +72,13 @@ export default function Terminal() {
       <Alerts />
       {ready ? (
         <>
-          <MonitorView hidden={view !== "mon"} />
-          {view === "eval" && <EvalView />}
-          {view === "valid" && <ValidationView />}
-          {view === "trades" && <TradesView />}
-          {view === "news" && <NewsView />}
-          {view === "log" && <LogView />}
+          <MonitorView hidden={market !== "crypto" || view !== "mon"} />
+          {market === "india" && <India />}
+          {market === "crypto" && view === "eval" && <EvalView />}
+          {market === "crypto" && view === "valid" && <ValidationView />}
+          {market === "crypto" && view === "trades" && <TradesView />}
+          {market === "crypto" && view === "news" && <NewsView />}
+          {market === "crypto" && view === "log" && <LogView />}
         </>
       ) : (
         <div className="empty">Connecting to the harness engine…</div>

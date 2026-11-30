@@ -1,7 +1,8 @@
-const HOSTS = ["www.bybit.com", "testnet.bybit.com"];
+const HOSTS = ["www.bybit.com", "testnet.bybit.com", "platform.openai.com", "console.anthropic.com", "aistudio.google.com", "console.mistral.ai"];
+// the last four are the LLM providers' key pages (components/Modals.tsx)
 
 /**
- * Returns `u` only if it is an https Bybit API-management URL, otherwise `fallback`.
+ * Returns `u` only if it is an https Bybit API-management or LLM key-page URL, otherwise `fallback`.
  * Accepts: https, no username/password, hostname in {www.bybit.com, testnet.bybit.com}.
  *
  * Cases (input -> result):

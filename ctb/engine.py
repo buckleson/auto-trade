@@ -27,6 +27,7 @@ from .evaluation.labeler import Labeler
 from .features import build_state, mirror_state
 from .kairos import news as news_profile
 from .kairos.client import KairosError, RateBudget, SystemOneClient
+from .kairos.llm import LLMClient
 from .kairos.parse import validate
 from .kairos.questions import QUESTION_SET_VERSION, build_questions
 from .market.bybit_public import BybitPublicFeed
@@ -181,9 +182,32 @@ class Engine:
         self.emit("event", self.db.event("info", "keys", "Kairos key updated from dashboard"))
         return await self.test_model("kairos")
 
+    async def set_llm_key(self, provider: str, api_key: str, model: str | None = None) -> dict[str, Any]:
+        """Save the any-LLM key (provider picked from a fixed table), then test it."""
+        from .models import LLM_PROVIDERS, valid_llm_model
+        provider = str(provider or "").strip().lower()
+        api_key = str(api_key or "").strip()
+        model = str(model or "").strip()
+        if provider not in LLM_PROVIDERS:
+            raise ValueError(f"provider must be one of {', '.join(LLM_PROVIDERS)}")
+        if not api_key:
+            raise ValueError("API key is required")
+        if not all(32 <= ord(c) < 127 for c in api_key):
+            raise ValueError("API key must be printable ASCII")
+        if model and not valid_llm_model(model):
+            raise ValueError("model id may only contain letters, digits and . _ : -")
+        save_env({"CTB_LLM_API_KEY": api_key, "CTB_LLM_PROVIDER": provider, "CTB_LLM_MODEL": model})
+        if self.s.model_provider == "llm":
+            self.kairos = self._model_client("llm")
+        self.last_decision_error = None
+        self.emit("event", self.db.event("info", "keys", f"LLM key updated from dashboard ({provider})"))
+        return await self.test_model("llm")
+
     def _model_client(self, provider: str | None = None) -> SystemOneClient:
         from .models import get
         spec = get(provider or self.s.model_provider)
+        if spec.provider == "llm":
+            return LLMClient(spec, self.session, timeout_s=self.s.kairos_timeout_s)
         base = self.s.kairos_base_url if spec.provider == "kairos" else None
         return SystemOneClient(spec, self.session, timeout_s=self.s.kairos_timeout_s, base_url=base)
 

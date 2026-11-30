@@ -44,6 +44,31 @@ def _env_base_url(var: str, default: str) -> str:
         return default
 
 
+# "Any-LLM" backend: fixed provider hosts only (a key is never sent to a user-supplied URL).
+# url may contain {model}; the model id is validated by valid_llm_model before it reaches a URL.
+LLM_PROVIDERS: dict[str, dict[str, str]] = {
+    "openai": {"label": "OpenAI", "url": "https://api.openai.com/v1/chat/completions", "model": "gpt-4.1-mini",
+               "key_url": "https://platform.openai.com/api-keys"},
+    "anthropic": {"label": "Claude", "url": "https://api.anthropic.com/v1/messages", "model": "claude-sonnet-5-5",
+                  "key_url": "https://console.anthropic.com/settings/keys"},
+    "gemini": {"label": "Gemini", "url": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+               "model": "gemini-2.5-flash", "key_url": "https://aistudio.google.com/apikey"},
+    "mistral": {"label": "Mistral", "url": "https://api.mistral.ai/v1/chat/completions", "model": "mistral-small-latest",
+                "key_url": "https://console.mistral.ai/api-keys"},
+}
+
+
+def llm_provider() -> str:
+    p = os.environ.get("CTB_LLM_PROVIDER", "").strip().lower()
+    if not p:
+        return "openai"
+    return p if p in LLM_PROVIDERS else ""  # unknown value: invalid, never silently another vendor
+
+
+def valid_llm_model(model: str) -> bool:
+    return isinstance(model, str) and 1 <= len(model) <= 80 and all(c.isascii() and (c.isalnum() or c in "._:-") for c in model)
+
+
 @dataclass(frozen=True)
 class ModelSpec:
     provider: str                 # stable id stored with every decision ("kairos", "jev")
@@ -73,8 +98,10 @@ class ModelSpec:
 
     @property
     def model(self) -> str:
-        raw = os.environ.get(self.model_env, "") if self.model_env else ""
-        return raw.strip() or self.default_model
+        raw = (os.environ.get(self.model_env, "") if self.model_env else "").strip()
+        if self.provider == "llm":
+            return raw if valid_llm_model(raw) else LLM_PROVIDERS.get(llm_provider(), LLM_PROVIDERS["openai"])["model"]
+        return raw or self.default_model
 
 
 MODELS: dict[str, ModelSpec] = {
@@ -97,6 +124,14 @@ MODELS: dict[str, ModelSpec] = {
         retry_statuses=frozenset({429, 529, 502, 503, 504}), supports_news_return=False,
         key_url="https://console.typesafe.ai/keys",
         key_hint="Create a key in the TypeSafe console. Requests are billed per input token.",
+    ),
+    "llm": ModelSpec(
+        provider="llm", label="LLM", vendor="your own key (Claude, OpenAI, Gemini or Mistral)",
+        key_env="CTB_LLM_API_KEY", base_url_env=None, default_base_url="",
+        model_env="CTB_LLM_MODEL", default_model="",
+        max_questions=None, max_payload_bytes=4 * 1024 * 1024,
+        retry_statuses=frozenset({429, 500, 502, 503, 504, 529}), supports_news_return=False,
+        key_hint="Paste one key and pick its provider.",
     ),
 }
 

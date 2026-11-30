@@ -21,6 +21,7 @@ from .engine import Engine
 from .evaluation import metrics as metrics_mod
 from .evaluation import report as report_mod
 from .evaluation import validation as validation_mod
+from .market.india import SYMBOLS as IN_SYMBOLS, TFS as IN_TFS, IndiaFeed
 from .market.store import TIMEFRAMES
 from . import models as models_mod
 from . import runs as runs_mod
@@ -160,6 +161,27 @@ def make_app(engine: Engine) -> web.Application:
             "executor_error": (ex.sync_error if ex else f"no Bybit {s.venue} keys configured"),
             "labelled_total": (engine.db.one("SELECT COUNT(*) n FROM decisions WHERE label_json IS NOT NULL") or {}).get("n", 0),
         })
+
+    india_feed: list[IndiaFeed] = []  # created on first use: the engine's HTTP session only exists once it has started
+
+    def india() -> IndiaFeed:
+        if not india_feed:
+            india_feed.append(IndiaFeed(engine.session))
+        return india_feed[0]
+
+    @routes.get("/api/in/quotes")
+    async def in_quotes(req: web.Request) -> web.Response:
+        return j(await india().quotes())
+
+    @routes.get("/api/in/candles")
+    async def in_candles(req: web.Request) -> web.Response:
+        sym, tf = req.query.get("symbol", ""), req.query.get("tf", "D")
+        if sym not in IN_SYMBOLS or tf not in IN_TFS:
+            return j({"error": "unknown symbol or timeframe"}, 400)
+        try:
+            return j(await india().candles(sym, tf))
+        except Exception:  # noqa: BLE001
+            return j({"error": "Indian market data is unavailable right now"}, 502)
 
     @routes.get("/api/market/{symbol}")
     async def market(req: web.Request) -> web.Response:
@@ -581,6 +603,9 @@ def make_app(engine: Engine) -> web.Application:
             "kairos": {**key_hint(s.kairos_api_key), "base_url": s.kairos_base_url},
             "jev": {**key_hint(models_mod.MODELS["jev"].api_key), "base_url": models_mod.MODELS["jev"].base_url,
                     "model_id": models_mod.MODELS["jev"].model},
+            "llm": {**key_hint(models_mod.MODELS["llm"].api_key), "provider": models_mod.llm_provider(),
+                    "model_id": models_mod.MODELS["llm"].model,
+                    "providers": {k: v["label"] for k, v in models_mod.LLM_PROVIDERS.items()}},
             "active_model": s.model_provider,
             "bybit": {"api_key": key_hint(s.bybit_api_key), "api_secret": key_hint(s.bybit_api_secret),
                       "connected": bool(engine.executor and not engine.executor.sync_error),
@@ -628,6 +653,23 @@ def make_app(engine: Engine) -> web.Application:
     @routes.post("/api/keys/kairos/test")
     async def keys_kairos_test(_: web.Request) -> web.Response:
         return j(await engine.test_model("kairos"))
+
+    @routes.post("/api/keys/llm")
+    async def keys_llm(req: web.Request) -> web.Response:
+        body = await req.json()
+        if not isinstance(body, dict):
+            return j({"error": "JSON object required"}, 400)
+        model = body.get("model")
+        if model is not None and not isinstance(model, str):
+            return j({"error": "model must be a string"}, 400)
+        try:
+            return j(await engine.set_llm_key(str(body.get("provider", "")), str(body.get("api_key", "")), model))
+        except ValueError as exc:
+            return j({"error": str(exc)}, 400)
+
+    @routes.post("/api/keys/llm/test")
+    async def keys_llm_test(_: web.Request) -> web.Response:
+        return j(await engine.test_model("llm"))
 
     @routes.post("/api/keys/jev")
     async def keys_jev(req: web.Request) -> web.Response:

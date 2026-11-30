@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { post } from "@/lib/api";
 import { loadOverview, selectSymbol, selectTf } from "@/lib/data";
-import { getState, setState, useStore, venueOf } from "@/lib/store";
+import { getState, setMarket, setState, useStore, venueOf } from "@/lib/store";
 import { age, short } from "@/lib/format";
 import { CoinLogo, ModelLogo, Seg, Switch, VenueLogo } from "./ui";
 
@@ -43,6 +43,7 @@ export function AppHeader() {
   const symbol = useStore((s) => s.symbol);
   const ov = useStore((s) => s.ov);
   const view = useStore((s) => s.view);
+  const market = useStore((s) => s.market);
   const hint = useStore((s) => s.cmdHint);
   const input = useRef<HTMLInputElement>(null);
 
@@ -100,6 +101,8 @@ export function AppHeader() {
         ))}
       </nav>
       <div className="cmd-right">
+        <Seg label="Market" value={market} onChange={setMarket}
+          options={[{ v: "crypto", label: "Crypto", tip: "Crypto perps: the bot, signals and orders" }, { v: "india", label: "India", tip: "Indian stocks (NSE): prices and charts only" }]} />
         <button className="iconbtn" type="button" onClick={() => setState({ modal: { kind: "keys" } })} aria-label="API keys" data-tip="API keys">
           <KeyRound size={16} strokeWidth={1.6} />
         </button>

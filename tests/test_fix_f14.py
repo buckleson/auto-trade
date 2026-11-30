@@ -27,7 +27,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web-next"
 SAFE_TS = WEB / "lib" / "safe-url.ts"
-HOSTS = ("www.bybit.com", "testnet.bybit.com")
+HOSTS = ("www.bybit.com", "testnet.bybit.com", "platform.openai.com", "console.anthropic.com", "aistudio.google.com", "console.mistral.ai")
 FB = "FALLBACK"
 UNDEF = object()  # stands for JS `undefined`
 
